@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http: safe-notes:; font-src 'self' data:;">
+  <title>Nvoke</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-dark">
+  <div class="window-shell">
+    <!-- Header / Drag Bar -->
+    <header class="window-header">
+      <div class="header-left">
+        <div class="app-badge">
+          <svg class="badge-icon" viewBox="0 0 32 32" width="18" height="18">
+            <rect x="7" y="1" width="4" height="6" rx="2" fill="#ffffff"/>
+            <rect x="14" y="1" width="4" height="6" rx="2" fill="#ffffff"/>
+            <rect x="21" y="1" width="4" height="6" rx="2" fill="#ffffff"/>
+            <rect x="3" y="4" width="26" height="26" rx="5" fill="#0d9488"/>
+            <path d="M19 8L10 18h6.5l-2 9 10.5-12h-7l4-7z" fill="#ff6422"/>
+          </svg>
+          <span class="badge-title">Nvoke</span>
+        </div>
+        <div class="nav-tabs">
+          <button id="tabWriteBtn" class="nav-tab active" title="Écriture rapide (Ctrl+Tab)">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            <span>Écrire</span>
+          </button>
+          <button id="tabExploreBtn" class="nav-tab" title="Explorateur chronologique & tags (Ctrl+Tab)">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg>
+            <span>Notes</span>
+            <span id="notesCountBadge" class="counter-pill">0</span>
+          </button>
+          <button id="tabTodosBtn" class="nav-tab" title="Gestionnaire de tâches Todos (Ctrl+Tab)">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
+            <span>Tâches</span>
+            <span id="todosCountBadge" class="counter-pill">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button id="newNoteBtn" class="btn-icon" title="Nouvelle note (Ctrl+N)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </button>
+        <button id="companionModeBtn" class="btn-icon" title="Mode compagnon réunion (Alt+C : colonne 25%, pleine hauteur)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zm10 2v12h6V6h-6z"/></svg>
+        </button>
+        <button id="lockBtn" class="btn-icon active" title="Verrouillage actif (Alt+L) : la fenêtre reste ouverte à la perte de focus">
+          <svg id="lockIconClosed" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+          <svg id="lockIconOpen" class="hidden" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z"/></svg>
+        </button>
+        <button id="themeToggleBtn" class="btn-icon" title="Basculer thème Clair/Sombre">
+          <svg id="themeIconDark" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L4.35 19H19.65l-.62-1.39A8.96 8.96 0 0021 12c0-4.97-4.03-9-9-9zm0 14a5 5 0 110-10 5 5 0 010 10z"/></svg>
+          <svg id="themeIconLight" class="hidden" viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1z"/></svg>
+        </button>
+        <button id="headerOpenFolderBtn" class="btn-icon" title="Ouvrir le dossier local des notes">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+        </button>
+        <button id="shortcutsBtn" class="btn-icon" title="Raccourcis clavier (Ctrl+?)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+        </button>
+        <button id="settingsBtn" class="btn-icon" title="Paramètres (Dossier, Raccourcis)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        </button>
+        <button id="hideBtn" class="btn-icon" title="Masquer (Échap)">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Update Notification Banner (discret & interactif) -->
+    <div id="updateBanner" class="update-banner hidden">
+      <div class="update-banner-content">
+        <span class="update-icon-pulse">⚡</span>
+        <span class="update-text">Une nouvelle version de Nvoke est disponible : <strong id="updateVersionTag">v1.1.0</strong></span>
+      </div>
+      <div class="update-banner-actions">
+        <button type="button" id="updateDownloadBtn" class="btn-update-download">Télécharger la mise à jour</button>
+        <button type="button" id="updateDismissBtn" class="btn-update-dismiss" title="Masquer pour cette session">&times;</button>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="window-body">
+      <!-- VIEW 1: EDITOR -->
+      <section id="viewEditor" class="view-panel active">
+        <!-- Note Title Bar -->
+        <div class="note-title-bar">
+          <input 
+            type="text" 
+            id="noteTitleInput" 
+            class="note-title-input" 
+            placeholder="Titre de la note..." 
+            spellcheck="false" 
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="editor-container">
+          <!-- Floating Slash Commands Autocomplete Menu -->
+          <div id="slashMenu" class="slash-menu hidden">
+            <div class="slash-menu-header">Commandes disponibles</div>
+            <div id="slashMenuList" class="slash-menu-list"></div>
+          </div>
+
+          <!-- Floating Meeting Tags Autocomplete Menu ($) -->
+          <div id="meetingMenu" class="slash-menu meeting-menu hidden">
+            <div class="slash-menu-header meeting-menu-header">
+              <span>📅 Réunions du calendrier</span>
+              <span id="meetingMenuSubtitle" class="meeting-menu-sub"></span>
+            </div>
+            <div id="meetingMenuList" class="slash-menu-list meeting-menu-list"></div>
+          </div>
+
+          <div class="editor-wrapper">
+            <div id="editorBackdrop" class="editor-backdrop" aria-hidden="true"></div>
+            <textarea 
+              id="editor" 
+              class="markdown-editor-textarea" 
+              spellcheck="false" 
+              placeholder="Écris ta note ici... Formatage immédiat (# Titre, **gras**, *italique*, <u>souligné</u>, [x] tâche), @mentions & #tags."
+            ></textarea>
+          </div>
+        </div>
+        <footer class="editor-footer">
+          <div class="footer-left">
+            <span id="saveStatusIndicator" class="status-indicator status-floppy ready" title="Prêt">
+              <svg class="floppy-icon" viewBox="0 0 24 24" width="15" height="15">
+                <path fill="currentColor" d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/>
+              </svg>
+            </span>
+            <div id="activeTagsContainer" class="active-tags-list"></div>
+          </div>
+        </footer>
+      </section>
+
+      <!-- VIEW 2: EXPLORER -->
+      <section id="viewExplorer" class="view-panel">
+        <div class="explorer-toolbar">
+          <div class="search-input-wrapper">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16">
+              <path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+            </svg>
+            <input type="text" id="searchInput" placeholder="Rechercher dans les notes ou filtrer..." />
+            <button id="clearSearchBtn" class="clear-btn hidden" title="Effacer la recherche">&times;</button>
+          </div>
+          <div class="view-switch-back">
+            <button id="backToWriteBtn" class="btn-subtle" title="Retourner à l'écriture (Ctrl+Tab)">
+              <span>Éditer</span> <kbd>Ctrl+Tab</kbd>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tags filter bar -->
+        <div id="tagsFilterBar" class="tags-filter-bar">
+          <span class="tags-label">Tags :</span>
+          <div id="tagsFilterList" class="tags-filter-list">
+            <button class="tag-chip active" data-tag="">Tous</button>
+          </div>
+        </div>
+
+        <!-- Notes list -->
+        <div id="notesList" class="notes-list">
+          <!-- Dynamically populated -->
+        </div>
+      </section>
+
+      <!-- VIEW 3: TODOS -->
+      <section id="viewTodos" class="view-panel">
+        <div class="todos-split-container">
+          <!-- Left pane: Todos List -->
+          <div class="todos-left-pane">
+            <div class="todos-toolbar">
+              <div class="search-input-wrapper">
+                <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15">
+                  <path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+                </svg>
+                <input type="text" id="todosSearchInput" placeholder="Rechercher / filtrer les tâches..." />
+                <button id="clearTodosSearchBtn" class="clear-btn hidden" title="Effacer la recherche">&times;</button>
+              </div>
+            </div>
+
+            <!-- Filter tabs: À faire, Terminées, Toutes -->
+            <div class="todos-filter-bar">
+              <div class="todos-filter-tabs">
+                <button id="todosFilterPending" class="todos-filter-btn active" data-filter="pending">
+                  <span>À faire</span>
+                  <span id="todosPendingBadge" class="filter-count-badge">0</span>
+                </button>
+                <button id="todosFilterDone" class="todos-filter-btn" data-filter="done">
+                  <span>Terminées</span>
+                  <span id="todosDoneBadge" class="filter-count-badge">0</span>
+                </button>
+                <button id="todosFilterAll" class="todos-filter-btn" data-filter="all">
+                  <span>Toutes</span>
+                  <span id="todosTotalBadge" class="filter-count-badge">0</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Scrollable list of todos -->
+            <div id="todosListContainer" class="todos-list-container" tabindex="0">
+              <!-- Dynamically populated todo items -->
+            </div>
+          </div>
+
+          <!-- Right pane: Context Note Preview -->
+          <div class="todos-right-pane">
+            <div class="todos-context-header">
+              <div class="context-note-info">
+                <span class="context-note-icon">📄</span>
+                <span id="contextNoteTitle" class="context-note-title">Sélectionne une tâche</span>
+                <span id="contextNoteDate" class="context-note-date"></span>
+              </div>
+              <div class="todos-context-header-actions">
+                <button id="contextValidateNoteBtn" class="btn-card-validate hidden" title="Valider cette note (#validé)">
+                  ✓ Validé
+                </button>
+                <button id="openTodoInEditorBtn" class="btn-subtle" title="Ouvrir cette note dans l'éditeur (Entrée)">
+                  <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                  <span>Éditer</span> <kbd>Entrée</kbd>
+                </button>
+              </div>
+            </div>
+
+            <div id="todosContextContent" class="todos-context-content">
+              <div class="todos-empty-state">
+                <span class="empty-icon">🎯</span>
+                <p>Sélectionne une tâche à gauche pour afficher son contexte dans sa note d'origine.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODAL: SETTINGS -->
+      <div id="settingsModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>Paramètres Nvoke</h3>
+            <button id="closeSettingsBtn" class="btn-icon">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="setting-group">
+              <label for="shortcutInput">Raccourci Global d'invocation</label>
+              <div class="input-with-desc">
+                <input type="text" id="shortcutInput" value="CommandOrControl+Alt+N" />
+                <small>Exemples : <code>CommandOrControl+Alt+N</code>, <code>Alt+Space</code>, <code>Control+Shift+Space</code></small>
+              </div>
+            </div>
+
+            <div class="setting-group checkbox-row obsidian-toggle-row">
+              <label>
+                <input type="checkbox" id="obsidianIntegrationCheckbox" />
+                <span class="obsidian-label-text">
+                  <span class="obsidian-icon">💎</span> Intégration Obsidian (Second Brain)
+                </span>
+              </label>
+              <small class="setting-hint">Liez Nvoke à votre coffre Obsidian pour capturer à la volée et automatiser le rangement avec votre agent I.A.</small>
+            </div>
+
+            <!-- Normal Storage (shown when Obsidian is UNCHECKED) -->
+            <div id="normalStorageContainer" class="setting-group">
+              <label>Dossier de stockage des notes (.md)</label>
+              <div class="path-selection-row">
+                <input type="text" id="notesDirInput" readonly />
+                <button id="browseNotesDirBtn" class="btn-subtle" type="button">Parcourir</button>
+                <button id="openNotesDirBtn" class="btn-subtle" type="button" title="Ouvrir dans l'Explorateur Windows">Ouvrir</button>
+              </div>
+            </div>
+
+            <!-- Obsidian Storage (shown when Obsidian is CHECKED) -->
+            <div id="obsidianStorageContainer" class="obsidian-storage-container hidden">
+              <div class="setting-group">
+                <label>Dossier racine de votre coffre Obsidian (Vault)</label>
+                <div class="path-selection-row">
+                  <input type="text" id="obsidianVaultInput" placeholder="Ex: C:\Users\...\MonVault" readonly />
+                  <button id="browseObsidianVaultBtn" class="btn-subtle" type="button">Parcourir Vault</button>
+                  <button id="openObsidianVaultBtn" class="btn-subtle" type="button" title="Ouvrir le coffre dans l'Explorateur">Ouvrir</button>
+                </div>
+                <div class="obsidian-sas-info">
+                  <span class="sas-badge">📥 Sas Nvoke</span>
+                  <span class="sas-path">Les notes et images sont stockées dans : <code id="obsidianSasPathPreview">[Vault]/nvoke</code></span>
+                </div>
+              </div>
+
+              <div class="setting-group obsidian-folders-grid">
+                <div class="folder-col">
+                  <label for="obsidianProjectsInput">Dossier Projets / Notes longues</label>
+                  <input type="text" id="obsidianProjectsInput" placeholder="01_Projets" value="01_Projets" />
+                  <small>Dossier où l'agent range les chantiers et notes continues.</small>
+                </div>
+                <div class="folder-col">
+                  <label for="obsidianArchivesInput">Dossier d'archivage quotidien</label>
+                  <input type="text" id="obsidianArchivesInput" placeholder="04_Archives/nvoke" value="04_Archives/nvoke" />
+                  <small>Dossier où l'agent fusionne vos notes quotidiennes traitées.</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-group checkbox-row">
+              <label>
+                <input type="checkbox" id="alwaysOnTopCheckbox" />
+                Toujours au premier plan quand la modale est affichée
+              </label>
+            </div>
+
+            <div class="setting-group checkbox-row">
+              <label>
+                <input type="checkbox" id="hideOnBlurCheckbox" />
+                Masquer automatiquement la modale lors de la perte de focus
+              </label>
+            </div>
+
+            <hr class="setting-divider" />
+
+            <div class="setting-group">
+              <label for="calendarIcsUrlInput">📅 Lier mon calendrier Outlook (Flux .ics)</label>
+              <div class="input-with-desc">
+                <input type="text" id="calendarIcsUrlInput" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" />
+                <small>Procédure : Dans Outlook Web &rarr; <strong>Paramètres (⚙️)</strong> &rarr; <strong>Calendrier</strong> &rarr; <strong>Calendriers partagés</strong> &rarr; <em>Publier un calendrier</em> &rarr; Copier le lien <strong>ICS</strong>.</small>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <label for="calendarExcludedTermsInput">Termes / Blocs exclus (séparés par des virgules)</label>
+              <div class="input-with-desc">
+                <input type="text" id="calendarExcludedTermsInput" placeholder="NOTO2A, FOCUS, PERSO..." value="NOTO2A" />
+                <small>Les réunions contenant ces mots-clés seront ignorées de l'autocomplétion $ (ex: blocs de travail <code>NOTO2A</code>).</small>
+              </div>
+            </div>
+
+            <div class="setting-group calendar-test-row">
+              <button id="testCalendarBtn" class="btn-subtle" type="button">🔄 Tester le flux calendrier</button>
+              <span id="testCalendarStatus" class="calendar-status-text"></span>
+            </div>
+
+            <!-- SECTION : Intégration Agent I.A. (visible when Obsidian is checked) -->
+            <div id="aiIntegrationSection" class="ai-integration-section hidden">
+              <hr class="setting-divider" />
+              <div class="ai-section-header">
+                <div class="ai-section-title">
+                  <span class="ai-sparkle-icon">🤖</span>
+                  <h4>Intégration avec votre agent I.A.</h4>
+                </div>
+                <p class="ai-section-desc">
+                  Copiez ces instructions pour doter votre agent d'intelligence locale (Claude Code, Antigravity, Cursor, ChatGPT, etc.) des compétences pour interroger et ranger votre Second Brain.
+                </p>
+              </div>
+
+              <!-- Skill 1 : Consultation des notes -->
+              <div class="ai-skill-card">
+                <div class="ai-skill-header">
+                  <div class="ai-skill-title-block">
+                    <span class="ai-skill-badge">Cockpit & Recherche</span>
+                    <h5>Skill de consultation des notes</h5>
+                    <p class="ai-skill-subtitle">Sert à interroger vos notes pour avoir un plan de journée, préparer vos réunions et retrouver des arbitrages passés.</p>
+                  </div>
+                  <div class="ai-skill-actions">
+                    <div class="skill-tab-switch">
+                      <button type="button" class="skill-tab-btn active" data-skill="consult" data-tab="skill">SKILL.md</button>
+                      <button type="button" class="skill-tab-btn" data-skill="consult" data-tab="prompt">Prompt universel</button>
+                    </div>
+                    <button type="button" id="copyConsultSkillBtn" class="btn-copy-skill" title="Copier dans le presse-papier">
+                      <span class="copy-icon">📋</span> <span class="copy-text">Copier</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="ai-skill-preview-wrap">
+                  <pre><code id="consultSkillPreview" class="ai-skill-code"></code></pre>
+                </div>
+              </div>
+
+              <!-- Skill 2 : Review journalière des notes -->
+              <div class="ai-skill-card">
+                <div class="ai-skill-header">
+                  <div class="ai-skill-title-block">
+                    <span class="ai-skill-badge review">Triage & Archivage</span>
+                    <h5>Skill de review journalière des notes</h5>
+                    <p class="ai-skill-subtitle">Sert à trier votre sas quotidien, enrichir vos dossiers projets, valider vos todos et archiver les notes traitées.</p>
+                  </div>
+                  <div class="ai-skill-actions">
+                    <div class="skill-tab-switch">
+                      <button type="button" class="skill-tab-btn active" data-skill="review" data-tab="skill">SKILL.md</button>
+                      <button type="button" class="skill-tab-btn" data-skill="review" data-tab="prompt">Prompt universel</button>
+                    </div>
+                    <button type="button" id="copyReviewSkillBtn" class="btn-copy-skill" title="Copier dans le presse-papier">
+                      <span class="copy-icon">📋</span> <span class="copy-text">Copier</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="ai-skill-preview-wrap">
+                  <pre><code id="reviewSkillPreview" class="ai-skill-code"></code></pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECTION : Mises à jour -->
+            <div class="setting-updates-section">
+              <hr class="setting-divider" />
+              <div class="setting-group-title">
+                <h4>🔄 Mises à jour & Version</h4>
+              </div>
+              <div class="setting-checkbox-row">
+                <label>
+                  <input type="checkbox" id="autoCheckUpdatesCheckbox" />
+                  Vérifier automatiquement les mises à jour (quotidien)
+                </label>
+              </div>
+              <div class="update-check-row">
+                <button type="button" id="manualCheckUpdateBtn" class="btn-subtle">
+                  <span>🔄 Vérifier maintenant</span>
+                </button>
+                <span id="updateCheckStatus" class="update-status-text">Version actuelle : <strong id="currentAppVersionLabel">v1.0.0</strong></span>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="saveSettingsBtn" class="btn-primary">Enregistrer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: KEYBOARD SHORTCUTS -->
+      <div id="shortcutsModal" class="modal-backdrop hidden">
+        <div class="modal-card modal-shortcuts">
+          <div class="modal-header">
+            <h3>Raccourcis clavier</h3>
+            <button id="closeShortcutsBtn" class="btn-icon">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div class="shortcuts-grid">
+              <div class="shortcut-category">
+                <h4>Général & Fenêtre</h4>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Afficher / Masquer Nvoke</span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Masquer la fenêtre</span>
+                  <span class="shortcut-keys"><kbd>Échap</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Mode Compagnon (colonne 25%)</span>
+                  <span class="shortcut-keys"><kbd>Alt</kbd> + <kbd>C</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Verrouiller fenêtre (Anti-fermeture)</span>
+                  <span class="shortcut-keys"><kbd>Alt</kbd> + <kbd>L</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Basculer Éditeur / Notes / Tâches</span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>Tab</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Naviguer (Notes & Tâches)</span>
+                  <span class="shortcut-keys"><kbd>↑</kbd> / <kbd>↓</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Cocher / décocher (vue Tâches)</span>
+                  <span class="shortcut-keys"><kbd>Espace</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Valider la note (#validé)</span>
+                  <span class="shortcut-keys"><kbd>V</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Ouvrir la note sélectionnée</span>
+                  <span class="shortcut-keys"><kbd>Entrée</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Nouvelle note</span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>N</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Sauvegarde forcée</span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>S</kbd></span>
+                </div>
+              </div>
+
+              <div class="shortcut-category">
+                <h4>Édition & Formatage</h4>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Mettre en <strong>Gras</strong></span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>B</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Mettre en <em>Italique</em></span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>I</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Mettre en <u>Souligné</u></span>
+                  <span class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>U</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Sortir du bloc / token</span>
+                  <span class="shortcut-keys"><kbd>Tab</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Indenter liste / tâche</span>
+                  <span class="shortcut-keys"><kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Continuer une liste</span>
+                  <span class="shortcut-keys"><kbd>Entrée</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Nouvelle ligne sous la puce</span>
+                  <span class="shortcut-keys"><kbd>Shift</kbd> + <kbd>Entrée</kbd></span>
+                </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Menu des commandes Slash</span>
+                  <span class="shortcut-keys"><kbd>/</kbd></span>
+                </div>
+              </div>
+
+              <div class="shortcut-category full-width">
+                <h4>Commandes Slash disponibles</h4>
+                <div class="slash-shortcuts-summary">
+                  <div class="slash-item-chip"><code>/code</code> Bloc de code</div>
+                  <div class="slash-item-chip"><code>/todo</code> Tâche à cocher</div>
+                  <div class="slash-item-chip"><code>/quote</code> Citation</div>
+                  <div class="slash-item-chip"><code>/h1</code> Titre H1</div>
+                  <div class="slash-item-chip"><code>/h2</code> Titre H2</div>
+                  <div class="slash-item-chip"><code>/h3</code> Titre H3</div>
+                  <div class="slash-item-chip"><code>/h4</code> Titre H4</div>
+                  <div class="slash-item-chip"><code>/bullet</code> Liste à puces</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- MODAL: CONFIRM DIALOG -->
+      <div id="confirmModal" class="modal-backdrop hidden">
+        <div class="modal-card modal-confirm">
+          <div class="modal-header">
+            <h3 id="confirmModalTitle">Confirmation</h3>
+          </div>
+          <div class="modal-body">
+            <p id="confirmModalMessage"></p>
+          </div>
+          <div class="modal-footer modal-actions-row">
+            <button id="confirmCancelBtn" class="btn-subtle">Annuler</button>
+            <button id="confirmOkBtn" class="btn-primary btn-danger">Supprimer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- POPOVER: TODO DATEPICKER -->
+      <div id="todoDatePicker" class="todo-datepicker-popover hidden">
+        <div class="datepicker-header">
+          <button id="dpPrevMonth" class="dp-nav-btn" type="button" title="Mois précédent">&lsaquo;</button>
+          <span id="dpMonthYear" class="dp-month-year"></span>
+          <button id="dpNextMonth" class="dp-nav-btn" type="button" title="Mois suivant">&rsaquo;</button>
+        </div>
+        <div class="datepicker-weekdays">
+          <span>Lu</span><span>Ma</span><span>Me</span><span>Je</span><span>Ve</span><span>Sa</span><span>Di</span>
+        </div>
+        <div id="dpDaysGrid" class="datepicker-days"></div>
+        <div class="datepicker-shortcuts">
+          <button class="dp-quick-btn" type="button" data-days="0">Aujourd'hui</button>
+          <button class="dp-quick-btn" type="button" data-days="1">Demain</button>
+          <button class="dp-quick-btn" type="button" data-days="7">+7 jours</button>
+          <button id="dpClearBtn" class="dp-quick-btn dp-clear" type="button">Effacer date</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

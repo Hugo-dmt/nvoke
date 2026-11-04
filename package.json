@@ -1,0 +1,55 @@
+{
+  "name": "nvoke",
+  "productName": "Nvoke",
+  "version": "1.0.0",
+  "description": "Nvoke - Bloc-notes flottant invoqué instantanément au raccourci clavier",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node ./node_modules/electron/cli.js generate_icons.js && node make_ico.js",
+    "pack": "electron-builder --dir",
+    "build": "electron-builder --win portable",
+    "dist": "electron-builder --win nsis",
+    "release": "node scripts/publish-release.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "build": {
+    "appId": "com.nvoke.quicknotes",
+    "productName": "Nvoke",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icon.ico",
+      "assets/tray-icon.png",
+      "package.json"
+    ]
+  },
+  "keywords": [],
+  "author": "Hugo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hugo-dmt/nvoke.git"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^44.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "node-ical": "^0.27.3"
+  }
+}

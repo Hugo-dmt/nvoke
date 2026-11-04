@@ -1,0 +1,60 @@
+name: Release Nvoke
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build portable executable
+        run: npm run build
+
+      - name: Prepare distribution zip
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $distDir = "dist"
+          $exePath = Get-ChildItem -Path $distDir -Filter "*.exe" | Select-Object -First 1 -ExpandProperty FullName
+          
+          if (-not $exePath) {
+            Write-Error "No built .exe found in $distDir"
+            exit 1
+          }
+
+          $staging = "dist/staging_release"
+          New-Item -ItemType Directory -Path $staging -Force | Out-Null
+          Copy-Item $exePath -Destination "$staging/Nvoke.exe"
+          Copy-Item "README.md" -Destination "$staging/README.md"
+
+          $zipName = "Nvoke-$tag-Windows.zip"
+          Compress-Archive -Path "$staging/*" -DestinationPath "$distDir/$zipName" -CompressionLevel Optimal
+          Write-Host "Created release zip: $distDir/$zipName"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/*.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: false

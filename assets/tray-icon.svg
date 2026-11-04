@@ -1,0 +1,16 @@
+<svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+  <!-- Anneaux de la spirale supérieure -->
+  <rect x="7" y="1" width="4" height="6" rx="2" fill="#ffffff"/>
+  <rect x="14" y="1" width="4" height="6" rx="2" fill="#ffffff"/>
+  <rect x="21" y="1" width="4" height="6" rx="2" fill="#ffffff"/>
+  
+  <!-- Bloc-notes Teal #0d9488 -->
+  <rect x="3" y="4" width="26" height="26" rx="5" fill="#0d9488"/>
+  
+  <!-- Lignes discrètes de papier pour le côté carnet -->
+  <line x1="7" y1="12" x2="25" y2="12" stroke="#14b8a6" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="7" y1="26" x2="25" y2="26" stroke="#14b8a6" stroke-width="1.5" stroke-linecap="round"/>
+  
+  <!-- Éclair Orange Mandarine #ff6422 avec liseré blanc net -->
+  <path d="M19 8L10 18h6.5l-2 9 10.5-12h-7l4-7z" fill="#ff6422" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/>
+</svg>

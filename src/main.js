@@ -1,0 +1,514 @@
+const { app, BrowserWindow, globalShortcut, ipcMain, Tray, Menu, nativeImage, shell, dialog, protocol, net, screen } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+const { loadConfig, saveConfig, DEFAULT_CONFIG, ensureDirSync } = require('./config');
+const { NotesService } = require('./notesService');
+const calendarService = require('./calendarService');
+const { UpdateService } = require('./updateService');
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'safe-notes', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]);
+
+let mainWindow = null;
+let tray = null;
+let config = null;
+let notesService = null;
+let updateService = null;
+let resizeSaveTimeout = null;
+let notesWatcher = null;
+let notesWatchDebounce = null;
+
+function setupNotesWatcher(dirPath) {
+  if (notesWatcher) {
+    try {
+      notesWatcher.close();
+    } catch (_e) {}
+    notesWatcher = null;
+  }
+  if (!dirPath || !fs.existsSync(dirPath)) return;
+
+  try {
+    notesWatcher = fs.watch(dirPath, (_eventType, filename) => {
+      if (filename && !filename.endsWith('.md')) return;
+      if (notesWatchDebounce) clearTimeout(notesWatchDebounce);
+      notesWatchDebounce = setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('notes-dir-changed');
+        }
+      }, 200);
+    });
+  } catch (err) {
+    console.warn('Could not watch notes directory:', err.message);
+  }
+}
+
+// Prevent multiple instances
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      showWindow();
+    }
+  });
+}
+
+function createTrayIcon() {
+  const iconPath = path.join(__dirname, '..', 'assets', 'tray-icon.png');
+  if (fs.existsSync(iconPath)) {
+    return nativeImage.createFromPath(iconPath);
+  }
+  // Fallback programmatic icon
+  const size = 16;
+  const canvas = `
+    <svg width="${size}" height="${size}" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="2" width="14" height="13" rx="3" fill="#0d9488" />
+      <path d="M9.5 4L5 9h3.5l-1 5 5.5-6h-3.5l2-4z" fill="#ff6422"/>
+    </svg>
+  `;
+  return nativeImage.createFromBuffer(Buffer.from(canvas), { width: size, height: size });
+}
+
+function registerAppShortcut() {
+  globalShortcut.unregisterAll();
+  const shortcutKey = config.shortcut || DEFAULT_CONFIG.shortcut;
+
+  try {
+    const success = globalShortcut.register(shortcutKey, () => {
+      toggleWindow();
+    });
+    if (!success) {
+      console.warn(`Failed to register global shortcut: ${shortcutKey}`);
+    } else {
+      console.log(`Global shortcut registered successfully: ${shortcutKey}`);
+    }
+  } catch (err) {
+    console.error(`Error registering shortcut ${shortcutKey}:`, err);
+  }
+}
+
+function createWindow() {
+  config = loadConfig();
+  notesService = new NotesService(config.notesDir);
+  setupNotesWatcher(config.notesDir);
+
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const workArea = primaryDisplay.workArea;
+  const defaultWidth = Math.round(workArea.width * 0.70);
+  const defaultHeight = Math.round(workArea.height * 0.70);
+
+  const appIconPath = path.join(__dirname, '..', 'assets', 'icon.ico');
+
+  // If previous saved width was the old default small size (<= 800x600), upgrade to 70%
+  const widthToUse = (config.windowWidth && config.windowWidth > 800) ? config.windowWidth : defaultWidth;
+  const heightToUse = (config.windowHeight && config.windowHeight > 600) ? config.windowHeight : defaultHeight;
+
+  mainWindow = new BrowserWindow({
+    width: widthToUse,
+    height: heightToUse,
+    x: workArea.x + Math.round((workArea.width - widthToUse) / 2),
+    y: workArea.y + Math.round((workArea.height - heightToUse) / 2),
+    show: false,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: true,
+    alwaysOnTop: config.alwaysOnTop !== false,
+    skipTaskbar: true, // Only show in system tray when hidden
+    icon: fs.existsSync(appIconPath) ? appIconPath : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+
+  mainWindow.once('ready-to-show', () => {
+    showWindow();
+  });
+
+  // Safety fallback: guarantee window shows even if ready-to-show takes time
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isVisible()) {
+      showWindow();
+    }
+  }, 800);
+
+  mainWindow.webContents.on('console-message', (event, legacyLevel, legacyMessage, legacyLine, legacySourceId) => {
+    const isModernEvent = event && typeof event === 'object' && ('level' in event || 'message' in event);
+    const level = isModernEvent ? event.level : legacyLevel;
+    const isError = level === 'error' || (typeof level === 'number' && level >= 2);
+    if (isError) {
+      const msg = isModernEvent ? event.message : legacyMessage;
+      const line = isModernEvent ? event.lineNumber : legacyLine;
+      const sourceId = isModernEvent ? event.sourceId : legacySourceId;
+      console.error(`[Renderer Error] ${sourceId}:${line} ${msg}`);
+    }
+  });
+
+  mainWindow.on('blur', () => {
+    // In companion mode, NEVER hide on blur
+    if (isCompanionMode) return;
+    if (config.hideOnBlur) {
+      hideWindow();
+    }
+  });
+
+  // Save resized bounds when in normal mode (debounced to prevent synchronous disk thrashing)
+  mainWindow.on('resize', () => {
+    if (!isCompanionMode && mainWindow) {
+      const bounds = mainWindow.getBounds();
+      config.windowWidth = bounds.width;
+      config.windowHeight = bounds.height;
+      if (resizeSaveTimeout) clearTimeout(resizeSaveTimeout);
+      resizeSaveTimeout = setTimeout(() => {
+        resizeSaveTimeout = null;
+        saveConfig(config);
+      }, 250);
+    }
+  });
+
+  // Handle close to minimize to tray instead
+  mainWindow.on('close', (event) => {
+    if (!app.isQuitting) {
+      event.preventDefault();
+      hideWindow();
+    }
+  });
+}
+
+function showWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  if (config && config.alwaysOnTop !== false) {
+    mainWindow.setAlwaysOnTop(true);
+  }
+  mainWindow.webContents.send('window-shown');
+}
+
+function hideWindow(skipSaveNotify = false) {
+  if (!mainWindow) return;
+  if (!skipSaveNotify) {
+    mainWindow.webContents.send('window-will-hide');
+  }
+  mainWindow.hide();
+}
+
+function toggleWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isVisible()) {
+    hideWindow();
+  } else {
+    showWindow();
+  }
+}
+
+let isCompanionMode = false;
+let previousBounds = null;
+
+function toggleCompanionMode() {
+  if (!mainWindow) return;
+  const currentDisplay = screen.getDisplayMatching(mainWindow.getBounds());
+  const workArea = currentDisplay.workArea;
+
+  if (!isCompanionMode) {
+    previousBounds = mainWindow.getBounds();
+    // 25% of full screen width (large companion column), min 480px for comfortable note taking
+    const screenWidth = (currentDisplay.bounds && currentDisplay.bounds.width) || workArea.width;
+    const targetWidth = Math.max(480, Math.round(screenWidth * 0.25));
+    const targetBounds = {
+      x: workArea.x + workArea.width - targetWidth,
+      y: workArea.y,
+      width: targetWidth,
+      height: workArea.height
+    };
+    isCompanionMode = true;
+    mainWindow.setBounds(targetBounds, true);
+    mainWindow.webContents.send('companion-mode-changed', true);
+  } else {
+    isCompanionMode = false;
+    const defaultWidth = Math.round(workArea.width * 0.70);
+    const defaultHeight = Math.round(workArea.height * 0.70);
+    const targetWidth = (previousBounds && previousBounds.width) || (config.windowWidth && config.windowWidth > 800 ? config.windowWidth : defaultWidth);
+    const targetHeight = (previousBounds && previousBounds.height) || (config.windowHeight && config.windowHeight > 600 ? config.windowHeight : defaultHeight);
+    const defaultBounds = {
+      width: targetWidth,
+      height: targetHeight,
+      x: workArea.x + Math.round((workArea.width - targetWidth) / 2),
+      y: workArea.y + Math.round((workArea.height - targetHeight) / 2)
+    };
+    mainWindow.setBounds(previousBounds || defaultBounds, true);
+    mainWindow.webContents.send('companion-mode-changed', false);
+  }
+}
+
+function setupTray() {
+  const icon = createTrayIcon();
+  tray = new Tray(icon);
+  tray.setToolTip('Nvoke (Ctrl+Alt+N)');
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: 'Ouvrir Nvoke',
+      click: () => showWindow()
+    },
+    {
+      label: 'Nouvelle note (Ctrl+N)',
+      click: () => {
+        showWindow();
+        mainWindow.webContents.send('trigger-new-note');
+      }
+    },
+    { type: 'separator' },
+    {
+      label: 'Ouvrir le dossier des notes',
+      click: () => {
+        shell.openPath(config.notesDir);
+      }
+    },
+    { type: 'separator' },
+    {
+      label: 'Quitter Nvoke',
+      click: () => {
+        app.isQuitting = true;
+        app.quit();
+      }
+    }
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on('click', () => {
+    toggleWindow();
+  });
+}
+
+// IPC Handlers
+function setupIpc() {
+  ipcMain.handle('notes:list', async () => {
+    return notesService.listNotes();
+  });
+
+  ipcMain.handle('notes:get', async (_event, filename) => {
+    return notesService.getNote(filename);
+  });
+
+  ipcMain.handle('notes:save', async (_event, { filename, content, oldFilename, isNewNote }) => {
+    return notesService.saveNote(filename, content, oldFilename, isNewNote);
+  });
+
+  ipcMain.handle('notes:delete', async (_event, filename) => {
+    return notesService.deleteNote(filename);
+  });
+
+  ipcMain.handle('notes:saveImage', async (_event, { bufferBase64, extension }) => {
+    const buffer = Buffer.from(bufferBase64, 'base64');
+    return notesService.saveImageBuffer(buffer, extension);
+  });
+
+  ipcMain.handle('config:get', async () => {
+    return config;
+  });
+
+  ipcMain.handle('config:update', async (_event, newPartialConfig) => {
+    config = { ...config, ...newPartialConfig };
+    if (config.isObsidianIntegration && config.obsidianVaultDir) {
+      const targetNotesDir = path.join(config.obsidianVaultDir, 'nvoke');
+      config.notesDir = targetNotesDir;
+      ensureDirSync(config.notesDir);
+      ensureDirSync(path.join(config.notesDir, 'images'));
+      notesService.setNotesDir(config.notesDir);
+      setupNotesWatcher(config.notesDir);
+    } else if (newPartialConfig.notesDir) {
+      notesService.setNotesDir(newPartialConfig.notesDir);
+      setupNotesWatcher(newPartialConfig.notesDir);
+    }
+    saveConfig(config);
+    if (newPartialConfig.shortcut) {
+      registerAppShortcut();
+    }
+    if (newPartialConfig.alwaysOnTop !== undefined && mainWindow) {
+      mainWindow.setAlwaysOnTop(newPartialConfig.alwaysOnTop);
+    }
+    if (newPartialConfig.calendarIcsUrl !== undefined && config.calendarIcsUrl) {
+      calendarService.getMeetings({
+        url: config.calendarIcsUrl,
+        excludedTerms: config.calendarExcludedTerms,
+        query: '',
+        forceRefresh: true
+      }).catch(err => console.warn('Calendar refresh on config update failed:', err.message));
+    }
+    if (newPartialConfig.autoCheckUpdates !== undefined && updateService) {
+      if (newPartialConfig.autoCheckUpdates) {
+        updateService.startPeriodicChecks(24 * 60 * 60 * 1000, (updateInfo) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('update:available', updateInfo);
+          }
+        });
+      } else {
+        updateService.stopPeriodicChecks();
+      }
+    }
+    return config;
+  });
+
+  ipcMain.handle('app:selectObsidianVault', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openDirectory'],
+      title: 'Sélectionner le coffre Obsidian (Vault)'
+    });
+    if (!result.canceled && result.filePaths.length > 0) {
+      return result.filePaths[0];
+    }
+    return null;
+  });
+
+  ipcMain.handle('app:hide', (_event, { skipSaveNotify = false } = {}) => {
+    hideWindow(skipSaveNotify);
+  });
+
+  ipcMain.handle('app:openNotesFolder', () => {
+    shell.openPath(config.notesDir);
+  });
+
+  ipcMain.handle('app:selectNotesFolder', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: config.notesDir
+    });
+    if (!result.canceled && result.filePaths.length > 0) {
+      const selectedPath = result.filePaths[0];
+      config.notesDir = selectedPath;
+      saveConfig(config);
+      notesService.setNotesDir(selectedPath);
+      setupNotesWatcher(selectedPath);
+      return selectedPath;
+    }
+    return null;
+  });
+
+  ipcMain.handle('window:toggleCompanion', () => {
+    toggleCompanionMode();
+    return isCompanionMode;
+  });
+
+  ipcMain.handle('calendar:getMeetings', async (_event, { query = '', forceRefresh = false } = {}) => {
+    try {
+      return await calendarService.getMeetings({
+        url: config.calendarIcsUrl,
+        excludedTerms: config.calendarExcludedTerms,
+        query,
+        forceRefresh
+      });
+    } catch (err) {
+      console.error('Error fetching calendar meetings:', err);
+      return { today: [], week: [], matches: [], error: err.message };
+    }
+  });
+
+  ipcMain.handle('calendar:testUrl', async (_event, { url, excludedTerms } = {}) => {
+    return await calendarService.testCalendarUrl(url, excludedTerms);
+  });
+
+  ipcMain.handle('app:getVersion', () => {
+    return app.getVersion();
+  });
+
+  ipcMain.handle('updater:check', async () => {
+    if (!updateService) updateService = new UpdateService();
+    return await updateService.checkForUpdates();
+  });
+
+  ipcMain.handle('updater:openRelease', async (_event, url) => {
+    if (!updateService) updateService = new UpdateService();
+    updateService.openDownload(url);
+  });
+
+  ipcMain.handle('updater:dismiss', async (_event, version) => {
+    if (!updateService) updateService = new UpdateService();
+    updateService.dismissVersion(version);
+  });
+}
+
+app.whenReady().then(() => {
+  protocol.handle('safe-notes', (request) => {
+    try {
+      const url = new URL(request.url);
+      // safe-notes://note/images/img_123.png -> pathname = "/images/img_123.png"
+      const decodedPath = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+      const resolvedBase = path.resolve(config.notesDir);
+      const resolvedFile = path.resolve(config.notesDir, decodedPath);
+
+      // Prevent path traversal outside notesDir
+      if (!resolvedFile.startsWith(resolvedBase + path.sep)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      return net.fetch(pathToFileURL(resolvedFile).toString());
+    } catch (err) {
+      console.error('Error handling safe-notes protocol:', err);
+      return new Response('Not found', { status: 404 });
+    }
+  });
+
+  createWindow();
+  setupTray();
+  registerAppShortcut();
+  setupIpc();
+
+  // Initialize Update Service and schedule daily checks if enabled
+  updateService = new UpdateService();
+  if (config.autoCheckUpdates !== false) {
+    updateService.startPeriodicChecks(24 * 60 * 60 * 1000, (updateInfo) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('update:available', updateInfo);
+      }
+    });
+  }
+
+  // Pre-fetch calendar in background if URL is configured
+  if (config.calendarIcsUrl) {
+    calendarService.getMeetings({
+      url: config.calendarIcsUrl,
+      excludedTerms: config.calendarExcludedTerms,
+      query: '',
+      forceRefresh: false
+    }).catch(err => console.warn('Background calendar pre-fetch failed:', err.message));
+  }
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    } else {
+      showWindow();
+    }
+  });
+});
+
+app.on('will-quit', () => {
+  if (updateService) {
+    try {
+      updateService.stopPeriodicChecks();
+    } catch (_e) {}
+    updateService = null;
+  }
+  if (notesWatcher) {
+    try {
+      notesWatcher.close();
+    } catch (_e) {}
+    notesWatcher = null;
+  }
+  if (resizeSaveTimeout && config) {
+    clearTimeout(resizeSaveTimeout);
+    resizeSaveTimeout = null;
+    saveConfig(config);
+  }
+  globalShortcut.unregisterAll();
+});

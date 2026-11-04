@@ -1,0 +1,55 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Dégradé du carnet Teal HRO -->
+    <linearGradient id="notebookBg" x1="32" y1="32" x2="224" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    
+    <!-- Dégradé de l'éclair Orange Pop HRO -->
+    <linearGradient id="zapGrad" x1="150" y1="64" x2="100" y2="216" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff7844"/>
+      <stop offset="100%" stop-color="#ff6422"/>
+    </linearGradient>
+
+    <!-- Ombre douce sous le carnet -->
+    <filter id="cardShadow" x="14" y="24" width="228" height="224" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.35"/>
+    </filter>
+
+    <!-- Ombre de l'éclair -->
+    <filter id="zapShadow" x="65" y="55" width="130" height="175" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Corps principal du carnet de notes -->
+  <rect x="24" y="36" width="208" height="204" rx="36" fill="url(#notebookBg)" filter="url(#cardShadow)"/>
+
+  <!-- Texture / Lignes d'écriture discrètes de carnet -->
+  <line x1="56" y1="100" x2="200" y2="100" stroke="#ffffff" stroke-opacity="0.15" stroke-width="6" stroke-linecap="round"/>
+  <line x1="56" y1="150" x2="200" y2="150" stroke="#ffffff" stroke-opacity="0.15" stroke-width="6" stroke-linecap="round"/>
+  <line x1="56" y1="200" x2="200" y2="200" stroke="#ffffff" stroke-opacity="0.15" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Anneaux de reliure spirale supérieure (blancs épurés) -->
+  <g fill="#ffffff">
+    <rect x="56" y="16" width="24" height="44" rx="12"/>
+    <rect x="116" y="16" width="24" height="44" rx="12"/>
+    <rect x="176" y="16" width="24" height="44" rx="12"/>
+  </g>
+
+  <!-- Anneaux creux / ombrage intérieur subtil pour l'effet de relief 3D -->
+  <g fill="#0f172a" fill-opacity="0.18">
+    <rect x="62" y="38" width="12" height="14" rx="6"/>
+    <rect x="122" y="38" width="12" height="14" rx="6"/>
+    <rect x="182" y="38" width="12" height="14" rx="6"/>
+  </g>
+
+  <!-- Éclair Orange mandarine supersonique (#ff6422) -->
+  <path d="M152 64L80 144H132L116 216L200 120H144L172 64H152Z" 
+        fill="url(#zapGrad)" 
+        stroke="#ffffff" 
+        stroke-width="5" 
+        stroke-linejoin="round"
+        filter="url(#zapShadow)"/>
+</svg>
