@@ -101,12 +101,17 @@ async function main() {
   run(`git tag -a ${tag} -m "Release ${tag}"`);
   console.log(`✅ Tag ${tag} créé.`);
 
-  // 9. Push ONLY main and tags to origin (dev stays 100% local)
+  // 9. Build standalone executable locally
+  console.log(`\n🔨 Compilation locale de l'exécutable portable Nvoke (${tag})...`);
+  run('npm run build', true);
+  console.log(`✅ Exécutable et package générés avec succès dans dist/ !`);
+
+  // 10. Push ONLY main and tags to origin (dev stays 100% local)
   console.log(`\n📡 Envoi de la branche main et du tag ${tag} vers GitHub...`);
   run(`git push origin main ${tag}`, true);
   console.log(`🎉 Publication terminée sur GitHub (main + tag ${tag}) !`);
 
-  // 10. Switch back to dev for continued local work
+  // 11. Switch back to dev for continued local work
   run('git checkout dev');
   console.log(`\n🔄 Retour automatique sur ta branche locale "dev". Bon code !\n`);
 }
