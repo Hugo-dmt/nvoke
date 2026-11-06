@@ -328,6 +328,181 @@ function formatInlineElements(text) {
   return safe;
 }
 
+// ----------------------------------------------------
+// Markdown Table Helpers
+// ----------------------------------------------------
+function isTableSeparatorLine(str) {
+  if (!str) return false;
+  const trimmed = str.trim();
+  return /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?$/.test(trimmed);
+}
+
+function isTableRowLine(str) {
+  if (!str) return false;
+  const trimmed = str.trim();
+  if (!trimmed.includes('|')) return false;
+  if (trimmed.startsWith('#') || trimmed.startsWith('```') || trimmed.startsWith('>')) return false;
+  return true;
+}
+
+function formatTableRowContent(line, isHeader, isSeparator) {
+  const leadIndent = (line.match(/^(\s*)/) || [''])[0];
+  const trailIndent = (line.match(/(\s*)$/) || [''])[0];
+  const trimmed = line.trim();
+  const hasLeadingPipe = trimmed.startsWith('|');
+  const hasTrailingPipe = trimmed.endsWith('|');
+  const inner = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+  const cells = inner.split(/(?<!\\)\|/);
+
+  let formattedCells;
+  if (isSeparator) {
+    formattedCells = cells.map((cell) => {
+      const match = cell.match(/^(\s*)(.*?)(\s*)$/);
+      const lead = match ? match[1] : '';
+      const core = match ? match[2] : cell;
+      const trail = match ? match[3] : '';
+      return `${lead}<span class="md-table-sep-segment">${escapeHtml(core)}</span>${trail}`;
+    });
+  } else {
+    formattedCells = cells.map((cell) => {
+      const match = cell.match(/^(\s*)(.*?)(\s*)$/);
+      const lead = match ? match[1] : '';
+      const core = match ? match[2] : cell;
+      const trail = match ? match[3] : '';
+      const cellClass = isHeader ? 'md-table-cell md-table-header-cell' : 'md-table-cell md-table-data-cell';
+      return `${lead}<span class="${cellClass}">${formatInlineElements(core)}</span>${trail}`;
+    });
+  }
+
+  const prefix = hasLeadingPipe ? '<span class="md-table-pipe">|</span>' : '';
+  const suffix = hasTrailingPipe ? '<span class="md-table-pipe">|</span>' : '';
+  return leadIndent + prefix + formattedCells.join('<span class="md-table-pipe">|</span>') + suffix + trailIndent;
+}
+
+function padMarkdownTable(tableLines) {
+  if (!tableLines || tableLines.length < 2) return tableLines;
+
+  const parsedRows = tableLines.map((line, idx) => {
+    const trimmed = line.trim();
+    const hasLeadingPipe = trimmed.startsWith('|');
+    const hasTrailingPipe = trimmed.endsWith('|');
+    const inner = trimmed.replace(/^\|/, '').replace(/\|$/, '');
+    const rawCells = inner.split(/(?<!\\)\|/).map(c => c.trim());
+    return {
+      raw: line,
+      isSep: idx === 1,
+      cells: rawCells,
+      hasLeadingPipe,
+      hasTrailingPipe
+    };
+  });
+
+  const colCount = Math.max(...parsedRows.map(r => r.cells.length));
+  if (colCount <= 0) return tableLines;
+
+  const alignments = [];
+  const sepRow = parsedRows[1];
+  for (let c = 0; c < colCount; c++) {
+    const sepCell = (sepRow && sepRow.cells[c]) || '';
+    const startColon = sepCell.startsWith(':');
+    const endColon = sepCell.endsWith(':');
+    if (startColon && endColon) alignments.push('center');
+    else if (endColon) alignments.push('right');
+    else alignments.push('left');
+  }
+
+  const colWidths = new Array(colCount).fill(3);
+  parsedRows.forEach((row) => {
+    row.cells.forEach((cell, colIdx) => {
+      if (row.isSep) {
+        const clean = cell.replace(/:/g, '');
+        colWidths[colIdx] = Math.max(colWidths[colIdx], clean.length, 3);
+      } else {
+        colWidths[colIdx] = Math.max(colWidths[colIdx], cell.length);
+      }
+    });
+  });
+
+  return parsedRows.map((row) => {
+    const formattedCells = [];
+    for (let c = 0; c < colCount; c++) {
+      const cell = row.cells[c] || '';
+      const targetWidth = colWidths[c];
+      const align = alignments[c] || 'left';
+
+      if (row.isSep) {
+        const startColon = align === 'center' || (align === 'left' && cell.startsWith(':'));
+        const endColon = align === 'center' || align === 'right';
+        let dashesCount = targetWidth - (startColon ? 1 : 0) - (endColon ? 1 : 0);
+        if (dashesCount < 1) dashesCount = 1;
+        const dashes = '-'.repeat(dashesCount);
+        const sepStr = (startColon ? ':' : '') + dashes + (endColon ? ':' : '');
+        formattedCells.push(` ${sepStr} `);
+      } else {
+        const diff = Math.max(0, targetWidth - cell.length);
+        let padded = cell;
+        if (align === 'right') {
+          padded = ' '.repeat(diff) + cell;
+        } else if (align === 'center') {
+          const left = Math.floor(diff / 2);
+          const right = diff - left;
+          padded = ' '.repeat(left) + cell + ' '.repeat(right);
+        } else {
+          padded = cell + ' '.repeat(diff);
+        }
+        formattedCells.push(` ${padded} `);
+      }
+    }
+
+    return `|${formattedCells.join('|')}|`;
+  });
+}
+
+function formatMarkdownTables(text) {
+  if (!text || !text.includes('|')) return text;
+  const lines = text.split(/\r?\n/);
+  const resultLines = [];
+  let i = 0;
+  let inCode = false;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    if (line.trim().startsWith('```')) {
+      inCode = !inCode;
+      resultLines.push(line);
+      i++;
+      continue;
+    }
+
+    if (inCode) {
+      resultLines.push(line);
+      i++;
+      continue;
+    }
+
+    if (isTableRowLine(line) && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+      const headerIdx = i;
+      const sepIdx = i + 1;
+      let endIdx = sepIdx;
+      while (endIdx + 1 < lines.length && isTableRowLine(lines[endIdx + 1])) {
+        endIdx++;
+      }
+
+      const tableLines = lines.slice(headerIdx, endIdx + 1);
+      const padded = padMarkdownTable(tableLines);
+      resultLines.push(...padded);
+      i = endIdx + 1;
+      continue;
+    }
+
+    resultLines.push(line);
+    i++;
+  }
+
+  return resultLines.join('\n');
+}
+
 // Unified line-by-line Markdown parser used for both Editor Backdrop and Todo Context Preview
 function parseNoteMarkdownLines(text, { forBackdrop = false } = {}) {
   if (!text) return [];
@@ -401,6 +576,47 @@ function parseNoteMarkdownLines(text, { forBackdrop = false } = {}) {
         className: 'md-image-line',
         backdropHtml: `<div style="height: ${heightPx}px; min-height: ${heightPx}px; line-height: 0; box-sizing: border-box; margin: 0; padding: 0;"><div class="md-image-box" style="height: ${heightPx}px;" data-line-start="${startLine}" data-empty-count="${emptyCount}" data-line-count="${lineCount}">${previewWrapperHtml}<div class="md-image-resize-handle" title="Glisser pour redimensionner (${lineCount} lignes)"><span class="resize-handle-bar"></span></div></div></div>`
       });
+      continue;
+    }
+
+    // Markdown Table (Header followed by separator row)
+    if (!inCodeBlock && isTableRowLine(line) && i + 1 < lines.length && isTableSeparatorLine(lines[i + 1])) {
+      const headerIdx = i;
+      const sepIdx = i + 1;
+      let endIdx = sepIdx;
+      while (endIdx + 1 < lines.length && isTableRowLine(lines[endIdx + 1])) {
+        endIdx++;
+      }
+
+      for (let k = headerIdx; k <= endIdx; k++) {
+        const curLine = lines[k];
+        const isHeader = k === headerIdx;
+        const isSep = k === sepIdx;
+        const isData = !isHeader && !isSep;
+        const isFirst = k === headerIdx;
+        const isLast = k === endIdx;
+        const dataRowIdx = isData ? k - sepIdx - 1 : 0;
+        const isEven = isData && (dataRowIdx % 2 === 0);
+
+        let rowCls = 'md-table-line';
+        if (isHeader) rowCls += ' md-table-header';
+        else if (isSep) rowCls += ' md-table-separator';
+        else if (isData) rowCls += ` md-table-data ${isEven ? 'md-table-row-even' : 'md-table-row-odd'}`;
+        if (isFirst) rowCls += ' md-table-first';
+        if (isLast) rowCls += ' md-table-last';
+
+        const rowHtml = formatTableRowContent(curLine, isHeader, isSep);
+
+        result.push({
+          lineIndex: k,
+          raw: curLine,
+          html: rowHtml,
+          className: rowCls,
+          backdropHtml: `<div class="${rowCls}">${rowHtml}</div>`
+        });
+      }
+
+      i = endIdx;
       continue;
     }
 
@@ -610,7 +826,8 @@ function ensureImageReservedLines(text) {
 }
 
 function setEditorContent(text) {
-  const normalized = ensureImageReservedLines(text || '');
+  let normalized = ensureImageReservedLines(text || '');
+  normalized = formatMarkdownTables(normalized);
   editor.value = normalized;
   updateBackdrop();
   updateActiveTagsPreview(normalized);
@@ -3424,11 +3641,21 @@ editor.addEventListener('scroll', () => {
   syncScroll();
 });
 
-// Native paste handler for images
+// Native paste handler for images and formatted tables
 editor.addEventListener('paste', async (e) => {
   const handled = await handleImagePaste(e);
   if (!handled) {
     setTimeout(() => {
+      const currentVal = editor.value;
+      if (currentVal && currentVal.includes('|')) {
+        const selStart = editor.selectionStart;
+        const formatted = formatMarkdownTables(currentVal);
+        if (formatted !== currentVal) {
+          editor.value = formatted;
+          const newPos = Math.min(selStart, formatted.length);
+          editor.setSelectionRange(newPos, newPos);
+        }
+      }
       updateBackdrop();
       queueAutoSave();
     }, 0);
