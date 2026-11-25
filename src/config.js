@@ -21,7 +21,8 @@ const DEFAULT_CONFIG = {
   obsidianVaultDir: '',
   obsidianProjectsFolder: '01_Projets',
   obsidianArchivesFolder: '04_Archives/nvoke',
-  autoCheckUpdates: true
+  autoCheckUpdates: true,
+  pinnedNoteFilename: null
 };
 
 function ensureDirSync(dirPath) {

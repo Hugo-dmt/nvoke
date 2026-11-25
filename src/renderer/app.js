@@ -37,6 +37,8 @@ const viewTodos = document.getElementById('viewTodos');
 const tabWriteBtn = document.getElementById('tabWriteBtn');
 const tabExploreBtn = document.getElementById('tabExploreBtn');
 const tabTodosBtn = document.getElementById('tabTodosBtn');
+const tabPinnedBtn = document.getElementById('tabPinnedBtn');
+const tabPinnedLabel = document.getElementById('tabPinnedLabel');
 const newNoteBtn = document.getElementById('newNoteBtn');
 const companionModeBtn = document.getElementById('companionModeBtn');
 const lockBtn = document.getElementById('lockBtn');
@@ -65,7 +67,7 @@ const todosDoneBadge = document.getElementById('todosDoneBadge');
 const todosListContainer = document.getElementById('todosListContainer');
 const contextNoteTitle = document.getElementById('contextNoteTitle');
 const contextNoteDate = document.getElementById('contextNoteDate');
-const contextValidateNoteBtn = document.getElementById('contextValidateNoteBtn');
+const contextPinNoteBtn = document.getElementById('contextPinNoteBtn');
 const openTodoInEditorBtn = document.getElementById('openTodoInEditorBtn');
 const todosContextContent = document.getElementById('todosContextContent');
 
@@ -1717,6 +1719,7 @@ function switchView(viewName) {
       if (todosSearchInput) todosSearchInput.focus();
     }, 0);
   }
+  updatePinnedTabVisual();
 }
 
 function toggleView() {
@@ -1789,6 +1792,7 @@ async function refreshNotesAndTodos() {
   if (notesCountBadge) notesCountBadge.textContent = allNotes.length;
   allTodos = extractTodosFromAllNotes();
   updateTodosCountBadges();
+  updatePinnedTabVisual();
 }
 
 async function commitTitleChangeAndSave() {
@@ -1857,6 +1861,11 @@ async function triggerSaveNow(oldFilename = null) {
       const deletedFilename = activeNote.filename;
       await window.api.deleteNote(deletedFilename);
       allNotes = allNotes.filter(n => n.filename !== deletedFilename);
+      if (appConfig && appConfig.pinnedNoteFilename === deletedFilename) {
+        appConfig.pinnedNoteFilename = null;
+        await window.api.updateConfig({ pinnedNoteFilename: null });
+        updatePinnedTabVisual();
+      }
       if (notesCountBadge) notesCountBadge.textContent = allNotes.length;
       allTodos = extractTodosFromAllNotes();
       updateTodosCountBadges();
@@ -1929,6 +1938,11 @@ async function triggerSaveNow(oldFilename = null) {
     }
     setStatus('ready', 'Sauvegardé');
     syncSavedNoteInMemory(saved, oldFilename);
+    if (oldFilename && appConfig && appConfig.pinnedNoteFilename === oldFilename && saved.filename !== oldFilename) {
+      appConfig.pinnedNoteFilename = saved.filename;
+      await window.api.updateConfig({ pinnedNoteFilename: saved.filename });
+      updatePinnedTabVisual();
+    }
     allTodos = extractTodosFromAllNotes();
     updateTodosCountBadges();
   } catch (err) {
@@ -1975,6 +1989,7 @@ function resetEditorToFreshNote(shouldFocusTitle = false) {
   noteTitleInput.value = `${yymmdd} `;
   setEditorContent('');
   setStatus('ready', 'Prêt');
+  updatePinnedTabVisual();
   if (shouldFocusTitle) {
     setTimeout(() => {
       noteTitleInput.focus();
@@ -2036,9 +2051,15 @@ async function openNote(filename) {
     setEditorContent(note.content);
     setStatus('ready', 'Prêt');
     switchView('editor');
+    updatePinnedTabVisual();
     editor.focus();
   } else {
     // Si la note cliquée n'existe plus sur le disque, rafraîchir la liste
+    if (appConfig && appConfig.pinnedNoteFilename === filename) {
+      appConfig.pinnedNoteFilename = null;
+      await window.api.updateConfig({ pinnedNoteFilename: null });
+      updatePinnedTabVisual();
+    }
     await loadNotesList();
   }
 }
@@ -2054,6 +2075,11 @@ async function deleteNote(filename, event) {
   if (!confirmed) return;
 
   await window.api.deleteNote(filename);
+  if (appConfig && appConfig.pinnedNoteFilename === filename) {
+    appConfig.pinnedNoteFilename = null;
+    await window.api.updateConfig({ pinnedNoteFilename: null });
+    updatePinnedTabVisual();
+  }
   if (activeNote.filename === filename) {
     resetEditorToFreshNote(true);
   }
@@ -2062,65 +2088,50 @@ async function deleteNote(filename, event) {
   updateTodosCountBadges();
 }
 
-async function toggleNoteValidation(note, event) {
-  if (event) event.stopPropagation();
-  if (!note || !note.filename) return;
-
-  const isValidated = note.tags && note.tags.some(t => t === 'validé' || t === 'valide');
-  let content = note.content || '';
-
-  if (!isValidated) {
-    // 1. Cocher tous les todos non cochés (- [ ] -> - [x])
-    content = content.replace(/^(\s*[-*+]|\s*\d+\.)\s*\[ \]/gm, '$1 [x]');
-
-    // 2. Ajouter le tag #validé si pas déjà présent
-    if (!content.match(/(?:^|\s)#valid[eé]/i)) {
-      if (content.endsWith('\n')) {
-        content = content + '#validé\n';
-      } else if (content.trim()) {
-        content = content + '\n\n#validé\n';
-      } else {
-        content = '#validé\n';
-      }
-    }
-  } else {
-    // Dévalider : retirer le tag #validé / #valide
-    content = content.replace(/(^|\s)#valid[eé](?![a-zA-Z0-9_\-\u00C0-\u017F])/gi, (match, prefix) => {
-      return prefix ? prefix : '';
-    });
-    // Nettoyer les lignes devenues vides de tags
-    content = content.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+function updatePinnedTabVisual() {
+  if (!tabPinnedBtn || !tabPinnedLabel) return;
+  const pinnedFilename = appConfig && appConfig.pinnedNoteFilename;
+  if (!pinnedFilename) {
+    tabPinnedBtn.classList.add('hidden');
+    tabPinnedBtn.classList.remove('is-active-pinned');
+    return;
   }
 
-  try {
-    const saved = await window.api.saveNote({
-      filename: note.filename,
-      content
-    });
+  const pinnedNote = allNotes.find(n => n.filename === pinnedFilename);
+  if (!pinnedNote) {
+    // Si la note épinglée a été supprimée sur le disque, masquer le bouton et nettoyer la config
+    appConfig.pinnedNoteFilename = null;
+    window.api.updateConfig({ pinnedNoteFilename: null });
+    tabPinnedBtn.classList.add('hidden');
+    tabPinnedBtn.classList.remove('is-active-pinned');
+    return;
+  }
 
-    note.content = content;
-    note.tags = saved.tags || [];
+  const displayTitle = formatDisplayTitle(pinnedNote.title || pinnedNote.filename);
+  tabPinnedLabel.textContent = displayTitle;
+  tabPinnedBtn.title = `Ouvrir la note épinglée : ${displayTitle}`;
+  tabPinnedBtn.classList.remove('hidden');
 
-    // Si la note est actuellement ouverte dans l'éditeur, synchroniser
-    if (activeNote.filename === note.filename) {
-      activeNote.content = content;
-      activeNote.tags = saved.tags || [];
-      editor.value = content;
-      updateBackdrop();
-      updateActiveTagsPreview(content);
-    }
+  const isCurrentlyOpen = currentView === 'editor' && activeNote.filename === pinnedFilename;
+  tabPinnedBtn.classList.toggle('is-active-pinned', isCurrentlyOpen);
+}
 
-    // Recharger la liste des notes et les compteurs
-    await loadNotesList();
-    allTodos = extractTodosFromAllNotes();
-    updateTodosCountBadges();
+async function togglePinNote(note, event) {
+  if (event) event.stopPropagation();
+  if (!note || !note.filename || !appConfig) return;
 
-    // Si on est dans la vue Todos, rafraîchir
-    if (currentView === 'todos') {
-      filterAndRenderTodos();
-    }
-  } catch (err) {
-    console.error('Failed to toggle note validation:', err);
+  const isCurrentlyPinned = appConfig.pinnedNoteFilename === note.filename;
+  const nextPinned = isCurrentlyPinned ? null : note.filename;
+
+  appConfig.pinnedNoteFilename = nextPinned;
+  await window.api.updateConfig({ pinnedNoteFilename: nextPinned });
+
+  updatePinnedTabVisual();
+  if (currentView === 'explorer') {
+    renderFilteredNotes();
+  }
+  if (currentView === 'todos' && selectedTodoIndex >= 0 && currentFilteredTodos[selectedTodoIndex]) {
+    renderTodoContext(currentFilteredTodos[selectedTodoIndex]);
   }
 }
 
@@ -2130,6 +2141,7 @@ async function toggleNoteValidation(note, event) {
 async function loadNotesList() {
   allNotes = await window.api.listNotes();
   notesCountBadge.textContent = allNotes.length;
+  updatePinnedTabVisual();
 
   const allTags = new Set();
   allNotes.forEach(note => {
@@ -2275,19 +2287,19 @@ function renderFilteredNotes() {
       tagsDiv.appendChild(tg);
     });
 
-    const isValidated = note.tags && note.tags.some(t => t === 'validé' || t === 'valide');
-    if (isValidated) {
-      card.classList.add('is-validated');
+    const isPinned = Boolean(appConfig && appConfig.pinnedNoteFilename === note.filename);
+    if (isPinned) {
+      card.classList.add('is-pinned');
     }
 
     const actions = document.createElement('div');
     actions.className = 'note-card-actions';
 
-    const validateBtn = document.createElement('button');
-    validateBtn.className = `btn-card-validate ${isValidated ? 'is-validated' : ''}`;
-    validateBtn.title = isValidated ? 'Note validée (#validé) - Cliquer pour dévalider' : 'Valider cette note (#validé)';
-    validateBtn.innerHTML = isValidated ? '✓ Validé' : '✓';
-    validateBtn.onclick = (e) => toggleNoteValidation(note, e);
+    const pinBtn = document.createElement('button');
+    pinBtn.className = `btn-card-pin ${isPinned ? 'is-pinned' : ''}`;
+    pinBtn.title = isPinned ? 'Note épinglée - Cliquer pour désépingler' : 'Épingler cette note dans la barre supérieure';
+    pinBtn.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>${isPinned ? ' Épinglée' : ''}`;
+    pinBtn.onclick = (e) => togglePinNote(note, e);
 
     const delBtn = document.createElement('button');
     delBtn.className = 'btn-card-del';
@@ -2295,7 +2307,7 @@ function renderFilteredNotes() {
     delBtn.innerHTML = '&times;';
     delBtn.onclick = (e) => deleteNote(note.filename, e);
 
-    actions.appendChild(validateBtn);
+    actions.appendChild(pinBtn);
     actions.appendChild(delBtn);
     footer.appendChild(tagsDiv);
     footer.appendChild(actions);
@@ -2545,7 +2557,7 @@ function showTodoContext(todo) {
   if (!note || !note.content) {
     contextNoteTitle.textContent = formatDisplayTitle(todo.noteTitle);
     contextNoteDate.textContent = '';
-    if (contextValidateNoteBtn) contextValidateNoteBtn.classList.add('hidden');
+    if (contextPinNoteBtn) contextPinNoteBtn.classList.add('hidden');
     todosContextContent.innerHTML = '<div class="todos-empty-state"><p>Contenu de la note introuvable.</p></div>';
     return;
   }
@@ -2553,16 +2565,16 @@ function showTodoContext(todo) {
   contextNoteTitle.textContent = formatDisplayTitle(note.title);
   contextNoteDate.textContent = 'Modifié ' + formatDate(note.updatedAt);
 
-  // Validate Note button in context header
-  if (contextValidateNoteBtn) {
-    contextValidateNoteBtn.classList.remove('hidden');
-    const isValidated = note.tags && note.tags.some(t => t === 'validé' || t === 'valide');
-    contextValidateNoteBtn.className = `btn-card-validate ${isValidated ? 'is-validated' : ''}`;
-    contextValidateNoteBtn.innerHTML = isValidated ? '✓ Validé' : '✓ Valider';
-    contextValidateNoteBtn.title = isValidated ? 'Note validée (#validé) - Cliquer pour dévalider' : 'Valider cette note (#validé)';
-    contextValidateNoteBtn.onclick = (e) => {
+  // Pin Note button in context header
+  if (contextPinNoteBtn) {
+    contextPinNoteBtn.classList.remove('hidden');
+    const isPinned = Boolean(appConfig && appConfig.pinnedNoteFilename === note.filename);
+    contextPinNoteBtn.className = `btn-card-pin ${isPinned ? 'is-pinned' : ''}`;
+    contextPinNoteBtn.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg><span>${isPinned ? 'Épinglée' : 'Épingler'}</span>`;
+    contextPinNoteBtn.title = isPinned ? 'Note épinglée - Cliquer pour désépingler' : 'Épingler cette note dans la barre supérieure';
+    contextPinNoteBtn.onclick = (e) => {
       e.stopPropagation();
-      toggleNoteValidation(note);
+      togglePinNote(note);
     };
   }
 
@@ -3167,10 +3179,10 @@ document.addEventListener('keydown', async (e) => {
         return;
       }
     }
-    if ((e.key === 'v' || e.key === 'V') && document.activeElement !== searchInput) {
+    if ((e.key === 'p' || e.key === 'P') && document.activeElement !== searchInput) {
       if (selectedNoteIndex >= 0 && selectedNoteIndex < currentFilteredNotes.length) {
         e.preventDefault();
-        toggleNoteValidation(currentFilteredNotes[selectedNoteIndex]);
+        togglePinNote(currentFilteredNotes[selectedNoteIndex]);
         return;
       }
     }
@@ -3745,6 +3757,13 @@ noteTitleInput.addEventListener('blur', () => {
 tabWriteBtn.addEventListener('click', () => switchView('editor'));
 tabExploreBtn.addEventListener('click', () => switchView('explorer'));
 tabTodosBtn.addEventListener('click', () => switchView('todos'));
+if (tabPinnedBtn) {
+  tabPinnedBtn.addEventListener('click', () => {
+    if (appConfig && appConfig.pinnedNoteFilename) {
+      openNote(appConfig.pinnedNoteFilename);
+    }
+  });
+}
 newNoteBtn.addEventListener('click', () => createNewNote());
 companionModeBtn.addEventListener('click', async () => {
   await window.api.toggleCompanionMode();

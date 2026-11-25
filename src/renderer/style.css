@@ -231,6 +231,44 @@ body.is-companion .note-title-input {
   color: var(--primary);
 }
 
+.nav-tab-pinned {
+  color: #f97316;
+  border: 1px solid rgba(255, 100, 34, 0.25);
+  background: rgba(255, 100, 34, 0.08);
+  max-width: 150px;
+}
+
+.nav-tab-pinned:hover {
+  background: rgba(255, 100, 34, 0.16);
+  border-color: rgba(255, 100, 34, 0.45);
+  color: #ff6422;
+}
+
+.nav-tab-pinned.is-active-pinned {
+  background: rgba(255, 100, 34, 0.2);
+  border-color: #ff6422;
+  color: #ff6422;
+}
+
+body.theme-light .nav-tab-pinned {
+  color: #ea580c;
+  border-color: rgba(234, 88, 12, 0.25);
+  background: rgba(255, 100, 34, 0.08);
+}
+
+body.theme-light .nav-tab-pinned:hover,
+body.theme-light .nav-tab-pinned.is-active-pinned {
+  background: rgba(255, 100, 34, 0.16);
+  border-color: #ea580c;
+  color: #c2410c;
+}
+
+.pinned-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .counter-pill {
   font-size: 10px;
   background: var(--border-color);
@@ -1451,12 +1489,12 @@ kbd {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.note-card.is-validated {
-  border-left: 3.5px solid #10b981;
+.note-card.is-pinned {
+  border-left: 3.5px solid #ff6422;
 }
 
-body.theme-light .note-card.is-validated {
-  border-left: 3.5px solid #059669;
+body.theme-light .note-card.is-pinned {
+  border-left: 3.5px solid #ea580c;
 }
 
 .note-card-actions {
@@ -1468,11 +1506,11 @@ body.theme-light .note-card.is-validated {
 }
 
 .note-card:hover .note-card-actions,
-.note-card.is-validated .note-card-actions {
+.note-card.is-pinned .note-card-actions {
   opacity: 1;
 }
 
-.btn-card-validate {
+.btn-card-pin {
   background: transparent;
   border: 1px solid var(--border-color);
   color: var(--text-muted);
@@ -1483,29 +1521,29 @@ body.theme-light .note-card.is-validated {
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   transition: all 0.15s ease;
   line-height: 1.3;
 }
 
-.btn-card-validate:hover {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: #10b981;
-  color: #10b981;
+.btn-card-pin:hover {
+  background: rgba(255, 100, 34, 0.15);
+  border-color: #ff6422;
+  color: #ff6422;
   transform: scale(1.05);
 }
 
-.btn-card-validate.is-validated {
-  background: rgba(16, 185, 129, 0.22);
-  border-color: rgba(16, 185, 129, 0.6);
-  color: #34d399;
+.btn-card-pin.is-pinned {
+  background: rgba(255, 100, 34, 0.22);
+  border-color: rgba(255, 100, 34, 0.6);
+  color: #fb923c;
   font-weight: 700;
 }
 
-body.theme-light .btn-card-validate.is-validated {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: #059669;
-  color: #065f46;
+body.theme-light .btn-card-pin.is-pinned {
+  background: rgba(255, 100, 34, 0.14);
+  border-color: #ea580c;
+  color: #c2410c;
 }
 
 .btn-card-del {
