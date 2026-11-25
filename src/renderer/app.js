@@ -754,8 +754,8 @@ function parseNoteMarkdownLines(text, { forBackdrop = false } = {}) {
         lineIndex: i,
         raw: line,
         html: '&nbsp;',
-        className: '',
-        backdropHtml: '<div><br></div>'
+        className: 'md-empty-line',
+        backdropHtml: '<div class="md-empty-line"><br></div>'
       });
       continue;
     }
@@ -790,9 +790,8 @@ function getEditorMarkdown() {
 function updateBackdrop() {
   if (!editorBackdrop) return;
   const raw = editor.value || '';
-  // Trailing newline visual sync
   const html = formatMarkdownToHtml(raw);
-  editorBackdrop.innerHTML = html + (raw.endsWith('\n') ? '<br>&nbsp;' : '');
+  editorBackdrop.innerHTML = html;
   syncScroll();
 }
 

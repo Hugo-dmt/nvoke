@@ -463,19 +463,27 @@ body.theme-light .mention-color-8 { color: #065f46 !important; text-decoration-c
   left: 0;
   width: 100%;
   height: 100%;
-  padding: 16px 22px 24px 22px;
-  margin: 0;
+  padding: 16px 22px 24px 22px !important;
+  margin: 0 !important;
   font-family: "Cascadia Code", "Cascadia Mono", Consolas, "JetBrains Mono", "Liberation Mono", Menlo, Courier, monospace;
   font-size: 14.5px;
   line-height: 24px !important;
   letter-spacing: 0px;
   tab-size: 2;
   font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  text-rendering: optimizeSpeed;
   white-space: pre-wrap;
   word-wrap: break-word;
-  box-sizing: border-box;
-  overflow-y: auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-sizing: border-box !important;
+  overflow-y: scroll;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  border: none !important;
+  outline: none !important;
 }
 
 .editor-backdrop > div {
@@ -484,12 +492,22 @@ body.theme-light .mention-color-8 { color: #065f46 !important; text-decoration-c
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.editor-backdrop .md-empty-line {
+  height: 24px;
+  min-height: 24px;
+  max-height: 24px;
+  line-height: 24px !important;
 }
 
 .editor-backdrop {
   color: var(--text-main);
   pointer-events: none;
   z-index: 1;
+  scrollbar-color: transparent transparent !important;
 }
 
 .editor-backdrop::-webkit-scrollbar {
@@ -510,6 +528,11 @@ body.theme-light .mention-color-8 { color: #065f46 !important; text-decoration-c
   outline: none;
   resize: none;
   z-index: 2;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+body.theme-light .markdown-editor-textarea {
+  scrollbar-color: rgba(100, 116, 139, 0.32) transparent;
 }
 
 .markdown-editor-textarea::selection {
