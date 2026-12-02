@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   selectNotesFolder: () => ipcRenderer.invoke('app:selectNotesFolder'),
   selectObsidianVault: () => ipcRenderer.invoke('app:selectObsidianVault'),
   createAiFolders: (opts) => ipcRenderer.invoke('app:createAiFolders', opts),
+  createWelcomeNote: () => ipcRenderer.invoke('app:createWelcomeNote'),
 
   toggleCompanionMode: () => ipcRenderer.invoke('window:toggleCompanion'),
   onCompanionModeChanged: (callback) => {

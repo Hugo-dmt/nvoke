@@ -4345,7 +4345,15 @@ async function finishOnboarding(skipped = false) {
   const updated = await window.api.updateConfig(patch);
   if (updated) appConfig = updated;
   if (onboardingModal) onboardingModal.classList.add('hidden');
-  await refreshNotesAndTodos();
+  if (window.api.createWelcomeNote) {
+    const welcomeRes = await window.api.createWelcomeNote();
+    await refreshNotesAndTodos();
+    if (welcomeRes && welcomeRes.created && welcomeRes.filename) {
+      await openNote(welcomeRes.filename);
+    }
+  } else {
+    await refreshNotesAndTodos();
+  }
 
   if (skipped || !onbAiEnabled) {
     setStatus('ready', 'Astuce : configure ton agent I.A. à tout moment dans Paramètres (⚙️)');

@@ -388,6 +388,47 @@ function setupIpc() {
     };
   });
 
+  ipcMain.handle('app:createWelcomeNote', async () => {
+    const existing = notesService.listNotes();
+    if (existing && existing.length > 0) {
+      return { created: false };
+    }
+    const welcomeContent = [
+      '#bienvenue #nvoke #guide',
+      '',
+      'Bienvenue dans **Nvoke** ! Cette note te sert de terrain de jeu pour tester la syntaxe et la mise en forme.',
+      '',
+      '## ✨ Mise en forme rapide',
+      'Tu peux écrire en **gras**, en *italique*, en <u>souligné</u> ou avec du `code inline`.',
+      'Les #tags te permettent de retrouver tes notes instantanément dans l\'onglet **Notes**.',
+      '',
+      '## ☑️ Tâches interactives (/todo)',
+      'Tape `/todo` (ou `- [ ] `) pour créer une tâche. Clique sur le rond pour la cocher ou sur 📅 pour fixer une échéance :',
+      '- [ ] Tester de cocher cette première tâche',
+      '- [ ] Taper `/` à la ligne pour essayer `/todo`, `/quote` et `/agent`',
+      '- [ ] Épingler une note importante depuis la liste **Notes** 📌',
+      '',
+      '## ❝ Citations (/quote)',
+      '> Ceci est une citation créée avec `/quote` (ou `> `). Pratique pour mettre en avant une décision ou un extrait.',
+      '',
+      '## 🤖 Instructions pour ton Agent I.A. (/agent)',
+      'Si tu utilises l\'intégration I.A., tape `/agent` pour laisser une consigne que ton assistant traitera en priorité lors de la review :',
+      '@agent Résume cette note de bienvenue et propose-moi 2 idées d\'organisation #nvoke',
+      '',
+      '## 📊 Tableaux & Raccourcis',
+      '| Commande / Raccourci | Action |',
+      '| --- | --- |',
+      '| `/todo` | Ajouter une case à cocher interactive |',
+      '| `/quote` | Ajouter un bloc citation |',
+      '| `/agent` | Ajouter une instruction `@agent` pour ta review I.A. |',
+      '| `$` | Lier une réunion de ton agenda Outlook (.ics) |',
+      '| `Ctrl + Tab` | Basculer entre Écrire, Notes et Tâches |'
+    ].join('\n');
+
+    const saved = notesService.saveNote('Welcome.md', welcomeContent, null, true);
+    return { created: true, filename: saved.filename };
+  });
+
   ipcMain.handle('app:hide', (_event, { skipSaveNotify = false } = {}) => {
     hideWindow(skipSaveNotify);
   });
