@@ -120,10 +120,45 @@ const obsidianSasPathPreview = document.getElementById('obsidianSasPathPreview')
 const obsidianProjectsInput = document.getElementById('obsidianProjectsInput');
 const obsidianArchivesInput = document.getElementById('obsidianArchivesInput');
 const aiIntegrationSection = document.getElementById('aiIntegrationSection');
+const aiSetupChoiceBox = document.getElementById('aiSetupChoiceBox');
+const createAiFoldersBtn = document.getElementById('createAiFoldersBtn');
+const chooseAiFoldersBtn = document.getElementById('chooseAiFoldersBtn');
+const aiFoldersGrid = document.getElementById('aiFoldersGrid');
+const aiLearnMoreBtn = document.getElementById('aiLearnMoreBtn');
+const aiInfoModal = document.getElementById('aiInfoModal');
+const closeAiInfoBtn = document.getElementById('closeAiInfoBtn');
+const okAiInfoBtn = document.getElementById('okAiInfoBtn');
 const consultSkillPreview = document.getElementById('consultSkillPreview');
 const reviewSkillPreview = document.getElementById('reviewSkillPreview');
 const copyConsultSkillBtn = document.getElementById('copyConsultSkillBtn');
 const copyReviewSkillBtn = document.getElementById('copyReviewSkillBtn');
+
+// Onboarding DOM
+const onboardingModal = document.getElementById('onboardingModal');
+const onbStepIndicator = document.getElementById('onbStepIndicator');
+const onbSkipAllBtn = document.getElementById('onbSkipAllBtn');
+const onbStep1 = document.getElementById('onbStep1');
+const onbStep2 = document.getElementById('onbStep2');
+const onbNotesDirInput = document.getElementById('onbNotesDirInput');
+const onbBrowseDirBtn = document.getElementById('onbBrowseDirBtn');
+const onbShortcutInput = document.getElementById('onbShortcutInput');
+const onbAiInitialChoices = document.getElementById('onbAiInitialChoices');
+const onbEnableAiBtn = document.getElementById('onbEnableAiBtn');
+const onbSkipAiBtn = document.getElementById('onbSkipAiBtn');
+const onbAiSetupFlow = document.getElementById('onbAiSetupFlow');
+const onbFoldersChoice = document.getElementById('onbFoldersChoice');
+const onbRootPreview = document.getElementById('onbRootPreview');
+const onbCreateAiFoldersBtn = document.getElementById('onbCreateAiFoldersBtn');
+const onbChooseAiFoldersBtn = document.getElementById('onbChooseAiFoldersBtn');
+const onbCustomFoldersRow = document.getElementById('onbCustomFoldersRow');
+const onbTopicsInput = document.getElementById('onbTopicsInput');
+const onbArchiveInput = document.getElementById('onbArchiveInput');
+const onbPromptsReadyBox = document.getElementById('onbPromptsReadyBox');
+const onbCopyConsultBtn = document.getElementById('onbCopyConsultBtn');
+const onbCopyReviewBtn = document.getElementById('onbCopyReviewBtn');
+const onbBackBtn = document.getElementById('onbBackBtn');
+const onbNextBtn = document.getElementById('onbNextBtn');
+const onbFinishBtn = document.getElementById('onbFinishBtn');
 
 // Updater DOM
 const updateBanner = document.getElementById('updateBanner');
@@ -2764,10 +2799,10 @@ let currentConsultTab = 'skill';
 let currentReviewTab = 'skill';
 
 function getSanitizedPaths() {
-  const vault = (obsidianVaultInput && obsidianVaultInput.value.trim()) || 'C:\\Chemin\\Vers\\VotreVaultObsidian';
-  const nvoke = vault ? `${vault}\\nvoke` : 'C:\\Chemin\\Vers\\VotreVaultObsidian\\nvoke';
-  const projects = (obsidianProjectsInput && obsidianProjectsInput.value.trim()) || '01_Projets';
-  const archives = (obsidianArchivesInput && obsidianArchivesInput.value.trim()) || '04_Archives/nvoke';
+  const vault = (obsidianVaultInput && obsidianVaultInput.value.trim()) || 'C:\\Chemin\\Vers\\VotreSecondBrain';
+  const nvoke = vault ? `${vault}\\nvoke` : 'C:\\Chemin\\Vers\\VotreSecondBrain\\nvoke';
+  const projects = (obsidianProjectsInput && obsidianProjectsInput.value.trim()) || 'nvoke_topics';
+  const archives = (obsidianArchivesInput && obsidianArchivesInput.value.trim()) || 'nvoke_archive';
   const calUrl = (calendarIcsUrlInput && calendarIcsUrlInput.value.trim()) || '';
   return { vault, nvoke, projects, archives, calUrl };
 }
@@ -2778,13 +2813,13 @@ function generateConsultationContent(tab) {
   if (tab === 'skill') {
     return `---
 name: notes-consultation
-description: Expert de consultation du Second Brain Obsidian et de l'inbox Nvoke. Interroge les notes récentes, le sas nvoke, les flux projets, prépare les réunions et synthétise les informations clés sans aucune intuition.
+description: Expert de consultation du Second Brain (Obsidian ou tout éditeur Markdown) et de l'inbox Nvoke. Interroge les notes récentes, le sas nvoke, les flux projets, prépare les réunions et synthétise les informations clés sans aucune intuition.
 ---
 
 # 🧭 Skill : Consultation du Second Brain & Préparation de Réunions
 
-Ce skill est le **cockpit avant-réunion** et le **moteur de recherche intelligent** de votre Second Brain Obsidian (\`${vault}\`).
-Il analyse les notes à la volée créées dans Nvoke (\`${nvoke}\`), les flux de projets dans \`${projects}/\`, et les archives dans \`${archives}/\`.
+Ce skill est le **cockpit avant-réunion** et le **moteur de recherche intelligent** de votre Second Brain (\`${vault}\`).
+Il analyse les notes à la volée créées dans Nvoke (\`${nvoke}\`), les dossiers sujets/projets dans \`${projects}/\`, et les archives dans \`${archives}/\`.
 
 ---
 
@@ -2981,10 +3016,10 @@ async function openSettings() {
     obsidianVaultInput.value = appConfig.obsidianVaultDir || '';
   }
   if (obsidianProjectsInput) {
-    obsidianProjectsInput.value = appConfig.obsidianProjectsFolder || '01_Projets';
+    obsidianProjectsInput.value = appConfig.obsidianProjectsFolder || 'nvoke_topics';
   }
   if (obsidianArchivesInput) {
-    obsidianArchivesInput.value = appConfig.obsidianArchivesFolder || '04_Archives/nvoke';
+    obsidianArchivesInput.value = appConfig.obsidianArchivesFolder || 'nvoke_archive';
   }
 
   if (normalStorageContainer && obsidianStorageContainer && aiIntegrationSection) {
@@ -2995,6 +3030,7 @@ async function openSettings() {
   if (aiIntegrationDisabledHint) {
     aiIntegrationDisabledHint.classList.toggle('hidden', isObsidian);
   }
+  syncAiFoldersSetupView(isObsidian);
 
   if (calendarIcsUrlInput) {
     calendarIcsUrlInput.value = appConfig.calendarIcsUrl || '';
@@ -3026,6 +3062,13 @@ async function openSettings() {
   switchSettingsSection('general');
   settingsModal.classList.remove('hidden');
   if (settingsBtn) settingsBtn.classList.add('active');
+}
+
+function syncAiFoldersSetupView(isAiEnabled) {
+  if (!aiSetupChoiceBox || !aiFoldersGrid) return;
+  const configured = Boolean(appConfig && appConfig.aiFoldersConfigured);
+  aiSetupChoiceBox.classList.toggle('hidden', !isAiEnabled || configured);
+  aiFoldersGrid.classList.toggle('hidden', !isAiEnabled || !configured);
 }
 
 function closeSettings() {
@@ -3101,9 +3144,10 @@ async function saveSettings() {
 
   const isObsidianIntegration = obsidianIntegrationCheckbox ? obsidianIntegrationCheckbox.checked : false;
   const obsidianVaultDir = obsidianVaultInput ? obsidianVaultInput.value.trim() : '';
-  const obsidianProjectsFolder = (obsidianProjectsInput && obsidianProjectsInput.value.trim()) || '01_Projets';
-  const obsidianArchivesFolder = (obsidianArchivesInput && obsidianArchivesInput.value.trim()) || '04_Archives/nvoke';
+  const obsidianProjectsFolder = (obsidianProjectsInput && obsidianProjectsInput.value.trim()) || 'nvoke_topics';
+  const obsidianArchivesFolder = (obsidianArchivesInput && obsidianArchivesInput.value.trim()) || 'nvoke_archive';
   const autoCheckUpdates = autoCheckUpdatesCheckbox ? autoCheckUpdatesCheckbox.checked : true;
+  const aiFoldersConfigured = Boolean(appConfig && appConfig.aiFoldersConfigured);
 
   const targetNotesDir = (isObsidianIntegration && obsidianVaultDir)
     ? `${obsidianVaultDir}\\nvoke`
@@ -3134,6 +3178,7 @@ async function saveSettings() {
     obsidianProjectsFolder,
     obsidianArchivesFolder,
     autoCheckUpdates,
+    aiFoldersConfigured,
     notesDir: targetNotesDir
   });
 
@@ -3158,12 +3203,20 @@ document.addEventListener('keydown', async (e) => {
       if (pendingConfirmResolve) pendingConfirmResolve(false);
       return;
     }
+    if (aiInfoModal && !aiInfoModal.classList.contains('hidden')) {
+      aiInfoModal.classList.add('hidden');
+      return;
+    }
     if (!shortcutsModal.classList.contains('hidden')) {
       closeShortcuts();
       return;
     }
     if (!settingsModal.classList.contains('hidden')) {
       closeSettings();
+      return;
+    }
+    if (onboardingModal && !onboardingModal.classList.contains('hidden')) {
+      await finishOnboarding(true);
       return;
     }
     await triggerSaveNow();
@@ -3971,11 +4024,69 @@ openNotesDirBtn.addEventListener('click', () => {
 if (obsidianIntegrationCheckbox) {
   obsidianIntegrationCheckbox.addEventListener('change', () => {
     const isObsidian = obsidianIntegrationCheckbox.checked;
+    if (isObsidian && obsidianVaultInput && !obsidianVaultInput.value.trim() && notesDirInput && notesDirInput.value.trim()) {
+      const curNotes = notesDirInput.value.trim();
+      obsidianVaultInput.value = curNotes.replace(/[/\\]nvoke$/i, '');
+    }
     if (normalStorageContainer) normalStorageContainer.classList.toggle('hidden', isObsidian);
     if (obsidianStorageContainer) obsidianStorageContainer.classList.toggle('hidden', !isObsidian);
     if (aiIntegrationSection) aiIntegrationSection.classList.toggle('hidden', !isObsidian);
     if (aiIntegrationDisabledHint) aiIntegrationDisabledHint.classList.toggle('hidden', isObsidian);
+    syncAiFoldersSetupView(isObsidian);
     updateAISkillsPreviews();
+  });
+}
+
+if (aiLearnMoreBtn && aiInfoModal) {
+  aiLearnMoreBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    aiInfoModal.classList.remove('hidden');
+  });
+}
+if (closeAiInfoBtn && aiInfoModal) {
+  closeAiInfoBtn.addEventListener('click', () => aiInfoModal.classList.add('hidden'));
+}
+if (okAiInfoBtn && aiInfoModal) {
+  okAiInfoBtn.addEventListener('click', () => aiInfoModal.classList.add('hidden'));
+}
+
+if (createAiFoldersBtn) {
+  createAiFoldersBtn.addEventListener('click', async () => {
+    const rootDir = (obsidianVaultInput && obsidianVaultInput.value.trim()) || (notesDirInput && notesDirInput.value.trim().replace(/[/\\]nvoke$/i, ''));
+    if (!rootDir) return;
+    const res = await window.api.createAiFolders({
+      rootDir,
+      topicsFolder: 'nvoke_topics',
+      archiveFolder: 'nvoke_archive'
+    });
+    if (res && res.ok) {
+      if (obsidianVaultInput) obsidianVaultInput.value = res.rootDir;
+      if (obsidianProjectsInput) obsidianProjectsInput.value = res.topicsFolder;
+      if (obsidianArchivesInput) obsidianArchivesInput.value = res.archiveFolder;
+      if (appConfig) {
+        appConfig.aiFoldersConfigured = true;
+      }
+      await window.api.updateConfig({
+        isObsidianIntegration: true,
+        obsidianVaultDir: res.rootDir,
+        obsidianProjectsFolder: res.topicsFolder,
+        obsidianArchivesFolder: res.archiveFolder,
+        aiFoldersConfigured: true
+      });
+      syncAiFoldersSetupView(true);
+      updateAISkillsPreviews();
+    }
+  });
+}
+
+if (chooseAiFoldersBtn) {
+  chooseAiFoldersBtn.addEventListener('click', () => {
+    if (appConfig) {
+      appConfig.aiFoldersConfigured = true;
+    }
+    syncAiFoldersSetupView(true);
+    if (obsidianProjectsInput) obsidianProjectsInput.focus();
   });
 }
 
@@ -4174,6 +4285,154 @@ if (window.api.onNotesDirChanged) {
   });
 }
 
+// ----------------------------------------------------
+// First-Run Onboarding Flow
+// ----------------------------------------------------
+let onbCurrentStep = 1;
+let onbAiEnabled = false;
+let onbSelectedRootDir = '';
+
+function setOnboardingStep(step) {
+  onbCurrentStep = step;
+  if (onbStepIndicator) onbStepIndicator.textContent = `Étape ${step} / 2`;
+  if (onbStep1) onbStep1.classList.toggle('hidden', step !== 1);
+  if (onbStep2) onbStep2.classList.toggle('hidden', step !== 2);
+  if (onbBackBtn) onbBackBtn.classList.toggle('hidden', step !== 2);
+  if (onbNextBtn) onbNextBtn.classList.toggle('hidden', step !== 1);
+  if (onbFinishBtn) onbFinishBtn.classList.toggle('hidden', step !== 2 || !onbAiEnabled);
+
+  if (step === 2 && onbRootPreview) {
+    const base = (onbNotesDirInput && onbNotesDirInput.value.trim()) || (appConfig && appConfig.notesDir) || '';
+    onbSelectedRootDir = base.replace(/[/\\]nvoke$/i, '');
+    onbRootPreview.textContent = onbSelectedRootDir;
+  }
+}
+
+function openOnboarding() {
+  if (!onboardingModal) return;
+  onbAiEnabled = false;
+  if (onbNotesDirInput) onbNotesDirInput.value = (appConfig && appConfig.notesDir) || '';
+  if (onbShortcutInput) onbShortcutInput.value = (appConfig && appConfig.shortcut) || 'CommandOrControl+Alt+N';
+  if (onbAiInitialChoices) onbAiInitialChoices.classList.remove('hidden');
+  if (onbAiSetupFlow) onbAiSetupFlow.classList.add('hidden');
+  if (onbCustomFoldersRow) onbCustomFoldersRow.classList.add('hidden');
+  if (onbPromptsReadyBox) onbPromptsReadyBox.classList.add('hidden');
+  setOnboardingStep(1);
+  onboardingModal.classList.remove('hidden');
+}
+
+async function finishOnboarding(skipped = false) {
+  const chosenDir = (onbNotesDirInput && onbNotesDirInput.value.trim()) || (appConfig && appConfig.notesDir) || '';
+  const chosenShortcut = (onbShortcutInput && onbShortcutInput.value.trim()) || 'CommandOrControl+Alt+N';
+  const patch = {
+    hasCompletedOnboarding: true,
+    shortcut: chosenShortcut
+  };
+
+  if (onbAiEnabled && !skipped) {
+    const topics = (onbTopicsInput && onbTopicsInput.value.trim()) || 'nvoke_topics';
+    const archive = (onbArchiveInput && onbArchiveInput.value.trim()) || 'nvoke_archive';
+    const rootDir = onbSelectedRootDir || chosenDir.replace(/[/\\]nvoke$/i, '');
+    patch.isObsidianIntegration = true;
+    patch.obsidianVaultDir = rootDir;
+    patch.obsidianProjectsFolder = topics;
+    patch.obsidianArchivesFolder = archive;
+    patch.aiFoldersConfigured = true;
+  } else if (chosenDir) {
+    patch.notesDir = chosenDir;
+  }
+
+  const updated = await window.api.updateConfig(patch);
+  if (updated) appConfig = updated;
+  if (onboardingModal) onboardingModal.classList.add('hidden');
+  await refreshNotesAndTodos();
+
+  if (skipped || !onbAiEnabled) {
+    setStatus('ready', 'Astuce : configure ton agent I.A. à tout moment dans Paramètres (⚙️)');
+  }
+  if (editor) editor.focus();
+}
+
+if (onbBrowseDirBtn) {
+  onbBrowseDirBtn.addEventListener('click', async () => {
+    const selected = await window.api.selectNotesFolder();
+    if (selected && onbNotesDirInput) {
+      onbNotesDirInput.value = selected;
+    }
+  });
+}
+if (onbNextBtn) {
+  onbNextBtn.addEventListener('click', () => setOnboardingStep(2));
+}
+if (onbBackBtn) {
+  onbBackBtn.addEventListener('click', () => setOnboardingStep(1));
+}
+if (onbSkipAllBtn) {
+  onbSkipAllBtn.addEventListener('click', () => finishOnboarding(true));
+}
+if (onbSkipAiBtn) {
+  onbSkipAiBtn.addEventListener('click', () => finishOnboarding(true));
+}
+if (onbEnableAiBtn) {
+  onbEnableAiBtn.addEventListener('click', () => {
+    onbAiEnabled = true;
+    if (onbAiInitialChoices) onbAiInitialChoices.classList.add('hidden');
+    if (onbAiSetupFlow) onbAiSetupFlow.classList.remove('hidden');
+    if (onbFinishBtn) onbFinishBtn.classList.remove('hidden');
+  });
+}
+if (onbCreateAiFoldersBtn) {
+  onbCreateAiFoldersBtn.addEventListener('click', async () => {
+    const rootDir = onbSelectedRootDir || (onbNotesDirInput && onbNotesDirInput.value.trim().replace(/[/\\]nvoke$/i, ''));
+    if (!rootDir) return;
+    await window.api.createAiFolders({
+      rootDir,
+      topicsFolder: 'nvoke_topics',
+      archiveFolder: 'nvoke_archive'
+    });
+    if (onbTopicsInput) onbTopicsInput.value = 'nvoke_topics';
+    if (onbArchiveInput) onbArchiveInput.value = 'nvoke_archive';
+    if (obsidianVaultInput) obsidianVaultInput.value = rootDir;
+    if (obsidianProjectsInput) obsidianProjectsInput.value = 'nvoke_topics';
+    if (obsidianArchivesInput) obsidianArchivesInput.value = 'nvoke_archive';
+    if (onbFoldersChoice) onbFoldersChoice.classList.add('hidden');
+    if (onbCustomFoldersRow) onbCustomFoldersRow.classList.remove('hidden');
+    if (onbPromptsReadyBox) onbPromptsReadyBox.classList.remove('hidden');
+  });
+}
+if (onbChooseAiFoldersBtn) {
+  onbChooseAiFoldersBtn.addEventListener('click', () => {
+    if (obsidianVaultInput) obsidianVaultInput.value = onbSelectedRootDir;
+    if (onbFoldersChoice) onbFoldersChoice.classList.add('hidden');
+    if (onbCustomFoldersRow) onbCustomFoldersRow.classList.remove('hidden');
+    if (onbPromptsReadyBox) onbPromptsReadyBox.classList.remove('hidden');
+    if (onbTopicsInput) onbTopicsInput.focus();
+  });
+}
+if (onbCopyConsultBtn) {
+  onbCopyConsultBtn.addEventListener('click', async () => {
+    if (obsidianVaultInput) obsidianVaultInput.value = onbSelectedRootDir;
+    if (obsidianProjectsInput && onbTopicsInput) obsidianProjectsInput.value = onbTopicsInput.value.trim() || 'nvoke_topics';
+    if (obsidianArchivesInput && onbArchiveInput) obsidianArchivesInput.value = onbArchiveInput.value.trim() || 'nvoke_archive';
+    await navigator.clipboard.writeText(generateConsultationContent('skill'));
+    onbCopyConsultBtn.textContent = '✅ Skill Consultation copié !';
+    setTimeout(() => { onbCopyConsultBtn.textContent = '📋 Copier Skill Consultation'; }, 2000);
+  });
+}
+if (onbCopyReviewBtn) {
+  onbCopyReviewBtn.addEventListener('click', async () => {
+    if (obsidianVaultInput) obsidianVaultInput.value = onbSelectedRootDir;
+    if (obsidianProjectsInput && onbTopicsInput) obsidianProjectsInput.value = onbTopicsInput.value.trim() || 'nvoke_topics';
+    if (obsidianArchivesInput && onbArchiveInput) obsidianArchivesInput.value = onbArchiveInput.value.trim() || 'nvoke_archive';
+    await navigator.clipboard.writeText(generateReviewContent('skill'));
+    onbCopyReviewBtn.textContent = '✅ Skill Review copié !';
+    setTimeout(() => { onbCopyReviewBtn.textContent = '📋 Copier Skill Review'; }, 2000);
+  });
+}
+if (onbFinishBtn) {
+  onbFinishBtn.addEventListener('click', () => finishOnboarding(false));
+}
+
 // Init
 async function initApp() {
   appConfig = await window.api.getConfig();
@@ -4186,6 +4445,9 @@ async function initApp() {
   }
   await refreshNotesAndTodos();
   await createNewNote(); // Start fresh on launch
+  if (appConfig && appConfig.hasCompletedOnboarding === false) {
+    openOnboarding();
+  }
 }
 
 initApp();

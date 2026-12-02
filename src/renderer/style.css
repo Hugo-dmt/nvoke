@@ -1961,6 +1961,208 @@ body.theme-light .btn-card-pin.is-pinned {
   padding: 10px 12px;
 }
 
+.ai-toggle-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-learn-more {
+  font-size: 11px;
+  padding: 4px 10px;
+  height: auto;
+}
+
+.ai-setup-choice-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-setup-choice-box.hidden {
+  display: none;
+}
+
+.ai-setup-choice-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin: 0;
+}
+
+.ai-setup-choice-grid,
+.onb-ai-initial-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ai-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-hover);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ai-choice-card:hover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+
+.ai-choice-card.primary {
+  border-color: rgba(13, 148, 136, 0.45);
+  background: rgba(13, 148, 136, 0.1);
+}
+
+.ai-choice-card.primary:hover {
+  border-color: var(--primary);
+  background: rgba(13, 148, 136, 0.18);
+}
+
+.ai-choice-card .choice-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.ai-choice-card .choice-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ai-choice-card .choice-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.ai-choice-card code {
+  font-family: var(--font-mono);
+  background: var(--bg-surface);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10.5px;
+}
+
+/* AI Info Modal & Onboarding Modal */
+.modal-ai-info,
+.modal-onboarding {
+  max-width: 560px;
+}
+
+.ai-info-intro,
+.onb-lead {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.ai-info-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-info-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-hover);
+  border: 1px solid var(--border-color);
+}
+
+.ai-info-step .step-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ai-info-step strong {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-main);
+  margin-bottom: 3px;
+}
+
+.ai-info-step p {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.onb-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.onb-logo {
+  font-size: 20px;
+}
+
+.onb-step-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-light);
+  padding: 1px 7px;
+  border-radius: 9999px;
+  margin-top: 2px;
+}
+
+.onb-step-panel.hidden,
+.onb-ai-setup-flow.hidden,
+.onb-prompts-ready.hidden,
+.onb-ai-initial-choices.hidden,
+.obsidian-folders-grid.hidden {
+  display: none;
+}
+
+.onb-ai-setup-flow,
+.onb-prompts-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.onb-prompt-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  font-size: 11px;
+  padding: 4px 10px;
+  height: auto;
+}
+
 .obsidian-label-text {
   font-weight: 600;
   display: inline-flex;

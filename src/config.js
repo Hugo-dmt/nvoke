@@ -22,7 +22,9 @@ const DEFAULT_CONFIG = {
   obsidianProjectsFolder: '01_Projets',
   obsidianArchivesFolder: '04_Archives/nvoke',
   autoCheckUpdates: true,
-  pinnedNoteFilename: null
+  pinnedNoteFilename: null,
+  hasCompletedOnboarding: false,
+  aiFoldersConfigured: false
 };
 
 function ensureDirSync(dirPath) {
@@ -60,6 +62,13 @@ function loadConfig() {
     const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
     const parsed = JSON.parse(raw);
     const config = { ...DEFAULT_CONFIG, ...parsed };
+    // Existing users with an already-configured config.json skip onboarding automatically
+    if (parsed.hasCompletedOnboarding === undefined) {
+      config.hasCompletedOnboarding = true;
+    }
+    if (parsed.isObsidianIntegration && parsed.aiFoldersConfigured === undefined) {
+      config.aiFoldersConfigured = true;
+    }
     if (config.isObsidianIntegration && config.obsidianVaultDir) {
       config.notesDir = path.join(config.obsidianVaultDir, 'nvoke');
       ensureDirSync(config.notesDir);

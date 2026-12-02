@@ -361,13 +361,31 @@ function setupIpc() {
 
   ipcMain.handle('app:selectObsidianVault', async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
-      properties: ['openDirectory'],
-      title: 'Sélectionner le coffre Obsidian (Vault)'
+      properties: ['openDirectory', 'createDirectory'],
+      title: 'Sélectionner le dossier racine (Second Brain / Vault)'
     });
     if (!result.canceled && result.filePaths.length > 0) {
       return result.filePaths[0];
     }
     return null;
+  });
+
+  ipcMain.handle('app:createAiFolders', async (_event, { rootDir, topicsFolder = 'nvoke_topics', archiveFolder = 'nvoke_archive' } = {}) => {
+    const baseDir = rootDir || config.obsidianVaultDir || path.dirname(config.notesDir);
+    if (!baseDir) return { ok: false, error: 'Aucun dossier racine spécifié' };
+    const cleanTopics = (topicsFolder || 'nvoke_topics').trim().replace(/^[/\\]+|[/\\]+$/g, '');
+    const cleanArchive = (archiveFolder || 'nvoke_archive').trim().replace(/^[/\\]+|[/\\]+$/g, '');
+    ensureDirSync(baseDir);
+    ensureDirSync(path.join(baseDir, 'nvoke'));
+    ensureDirSync(path.join(baseDir, 'nvoke', 'images'));
+    ensureDirSync(path.join(baseDir, cleanTopics));
+    ensureDirSync(path.join(baseDir, cleanArchive));
+    return {
+      ok: true,
+      rootDir: baseDir,
+      topicsFolder: cleanTopics,
+      archiveFolder: cleanArchive
+    };
   });
 
   ipcMain.handle('app:hide', (_event, { skipSaveNotify = false } = {}) => {

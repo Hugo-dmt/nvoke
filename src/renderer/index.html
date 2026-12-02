@@ -254,8 +254,8 @@
                 <span class="settings-nav-label">Général & Fenêtre</span>
               </button>
               <button type="button" class="settings-nav-item" data-section="storage">
-                <span class="settings-nav-icon">💎</span>
-                <span class="settings-nav-label">Stockage, Obsidian & I.A.</span>
+                <span class="settings-nav-icon">🤖</span>
+                <span class="settings-nav-label">Stockage & Agent I.A.</span>
               </button>
               <button type="button" class="settings-nav-item" data-section="calendar">
                 <span class="settings-nav-icon">📅</span>
@@ -313,26 +313,16 @@
                 </div>
               </div>
 
-              <!-- SECTION 2: STOCKAGE, OBSIDIAN & I.A. -->
+              <!-- SECTION 2: STOCKAGE & AGENT I.A. -->
               <div id="settingsSectionStorage" class="settings-section" data-section="storage">
                 <div class="setting-context-box">
                   <span class="context-box-icon">🧠</span>
                   <div class="context-box-text">
-                    <strong>Mode Standard ou Second Brain</strong> : Tes notes sont toujours enregistrées en pur Markdown (<code>.md</code>). En activant Obsidian, Nvoke écrit dans un sas dédié (<code>[Vault]/nvoke</code>) prêt à être trié et archivé par ton agent I.A.
+                    <strong>Mode Standard ou Second Brain</strong> : Tes notes sont toujours enregistrées en pur Markdown (<code>.md</code>), compatibles avec n'importe quel éditeur (VS Code, Notion, ou <strong>Obsidian</strong> recommandé pour ses liens et son graphe).
                   </div>
                 </div>
 
-                <div class="setting-group checkbox-row obsidian-toggle-row">
-                  <label>
-                    <input type="checkbox" id="obsidianIntegrationCheckbox" />
-                    <span class="obsidian-label-text">
-                      <span class="obsidian-icon">💎</span> Intégration Obsidian (Second Brain)
-                    </span>
-                  </label>
-                  <small class="setting-hint">Liez Nvoke à votre coffre Obsidian pour capturer à la volée et automatiser le rangement avec votre agent I.A.</small>
-                </div>
-
-                <!-- Normal Storage (shown when Obsidian is UNCHECKED) -->
+                <!-- Normal Storage (shown when AI Integration is UNCHECKED) -->
                 <div id="normalStorageContainer" class="setting-group">
                   <label>Dossier de stockage des notes (.md)</label>
                   <div class="path-selection-row">
@@ -342,31 +332,61 @@
                   </div>
                 </div>
 
-                <!-- Obsidian Storage (shown when Obsidian is CHECKED) -->
+                <div class="setting-group checkbox-row obsidian-toggle-row">
+                  <div class="ai-toggle-header-row">
+                    <label>
+                      <input type="checkbox" id="obsidianIntegrationCheckbox" />
+                      <span class="obsidian-label-text">
+                        <span class="obsidian-icon">🤖</span> Intégration I.A. (Second Brain)
+                      </span>
+                    </label>
+                    <button type="button" id="aiLearnMoreBtn" class="btn-subtle btn-learn-more" title="Comprendre le fonctionnement du Second Brain et de la review I.A.">En savoir plus</button>
+                  </div>
+                  <small class="setting-hint">Transforme ton dossier de notes en sas de capture rapide : ton agent I.A. (Antigravity, Claude, Cursor, ChatGPT…) lit, trie et archive tes notes automatiquement.</small>
+                </div>
+
+                <!-- AI Second Brain Storage (shown when AI Integration is CHECKED) -->
                 <div id="obsidianStorageContainer" class="obsidian-storage-container hidden">
                   <div class="setting-group">
-                    <label>Dossier racine de votre coffre Obsidian (Vault)</label>
+                    <label>Dossier racine de ton Second Brain (compatible Obsidian, VS Code, etc.)</label>
                     <div class="path-selection-row">
-                      <input type="text" id="obsidianVaultInput" placeholder="Ex: C:\Users\...\MonVault" readonly />
-                      <button id="browseObsidianVaultBtn" class="btn-subtle" type="button">Parcourir Vault</button>
-                      <button id="openObsidianVaultBtn" class="btn-subtle" type="button" title="Ouvrir le coffre dans l'Explorateur">Ouvrir</button>
+                      <input type="text" id="obsidianVaultInput" placeholder="Ex: C:\Users\...\MesNotes" readonly />
+                      <button id="browseObsidianVaultBtn" class="btn-subtle" type="button">Parcourir</button>
+                      <button id="openObsidianVaultBtn" class="btn-subtle" type="button" title="Ouvrir le dossier dans l'Explorateur">Ouvrir</button>
                     </div>
                     <div class="obsidian-sas-info">
                       <span class="sas-badge">📥 Sas Nvoke</span>
-                      <span class="sas-path">Les notes et images sont stockées dans : <code id="obsidianSasPathPreview">[Vault]/nvoke</code></span>
+                      <span class="sas-path">Tes notes rapides et images sont capturées dans : <code id="obsidianSasPathPreview">[Racine]/nvoke</code></span>
                     </div>
                   </div>
 
-                  <div class="setting-group obsidian-folders-grid">
+                  <!-- 2-option setup choice shown until folders are created or chosen -->
+                  <div id="aiSetupChoiceBox" class="ai-setup-choice-box hidden">
+                    <p class="ai-setup-choice-title">Comment veux-tu organiser tes dossiers de review ?</p>
+                    <div class="ai-setup-choice-grid">
+                      <button type="button" id="createAiFoldersBtn" class="ai-choice-card primary">
+                        <span class="choice-icon">✨</span>
+                        <span class="choice-title">Créer les dossiers</span>
+                        <span class="choice-desc">Crée <code>nvoke_topics</code> (notes générées par la review) et <code>nvoke_archive</code> (archives après traitement).</span>
+                      </button>
+                      <button type="button" id="chooseAiFoldersBtn" class="ai-choice-card">
+                        <span class="choice-icon">📂</span>
+                        <span class="choice-title">Choisir mes dossiers</span>
+                        <span class="choice-desc">Définis manuellement le nom de tes propres dossiers existants.</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div id="aiFoldersGrid" class="setting-group obsidian-folders-grid">
                     <div class="folder-col">
-                      <label for="obsidianProjectsInput">Dossier Projets / Notes longues</label>
-                      <input type="text" id="obsidianProjectsInput" placeholder="01_Projets" value="01_Projets" />
-                      <small>Dossier où l'agent range les chantiers et notes continues.</small>
+                      <label for="obsidianProjectsInput">Dossier Sujets / Projets (notes générées)</label>
+                      <input type="text" id="obsidianProjectsInput" placeholder="nvoke_topics" value="nvoke_topics" />
+                      <small>Dossier où l'agent range les sujets et notes continues.</small>
                     </div>
                     <div class="folder-col">
-                      <label for="obsidianArchivesInput">Dossier d'archivage quotidien</label>
-                      <input type="text" id="obsidianArchivesInput" placeholder="04_Archives/nvoke" value="04_Archives/nvoke" />
-                      <small>Dossier où l'agent fusionne vos notes quotidiennes traitées.</small>
+                      <label for="obsidianArchivesInput">Dossier d'archivage après traitement</label>
+                      <input type="text" id="obsidianArchivesInput" placeholder="nvoke_archive" value="nvoke_archive" />
+                      <small>Dossier où l'agent fusionne tes notes quotidiennes traitées.</small>
                     </div>
                   </div>
                 </div>
@@ -376,8 +396,8 @@
                 <div id="aiIntegrationDisabledHint" class="settings-empty-notice hidden">
                   <div class="notice-icon">🤖</div>
                   <div class="notice-body">
-                    <h5>Skills & Prompts I.A. (Obsidian requis)</h5>
-                    <p>Active l'option <strong>Intégration Obsidian</strong> ci-dessus pour générer automatiquement tes fichiers <code>SKILL.md</code> et prompts universels (consultation, review quotidienne et commandes <code>@agent</code>).</p>
+                    <h5>Skills & Prompts I.A.</h5>
+                    <p>Active l'option <strong>Intégration I.A. (Second Brain)</strong> ci-dessus pour générer automatiquement tes fichiers <code>SKILL.md</code> et prompts universels (consultation, review quotidienne et commandes <code>@agent</code>).</p>
                   </div>
                 </div>
 
@@ -628,6 +648,149 @@
           <div class="modal-footer modal-actions-row">
             <button id="confirmCancelBtn" class="btn-subtle">Annuler</button>
             <button id="confirmOkBtn" class="btn-primary btn-danger">Supprimer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: AI SECOND BRAIN INFO ("En savoir plus") -->
+      <div id="aiInfoModal" class="modal-backdrop hidden">
+        <div class="modal-card modal-ai-info">
+          <div class="modal-header">
+            <h3>🧠 Comment fonctionne le Second Brain avec Nvoke ?</h3>
+            <button id="closeAiInfoBtn" class="btn-icon">&times;</button>
+          </div>
+          <div class="modal-body ai-info-body">
+            <p class="ai-info-intro">
+              Nvoke est conçu comme une <strong>boîte de capture ultra-rapide</strong>. Tout est stocké en fichiers Markdown (<code>.md</code>) ouverts : tu peux les lire avec n'importe quel outil (VS Code, éditeur texte, ou <strong>Obsidian</strong> recommandé pour ses liens et son graphe).
+            </p>
+            <div class="ai-info-steps">
+              <div class="ai-info-step">
+                <span class="step-badge">1</span>
+                <div>
+                  <strong>Capture à la volée dans le Sas (<code>nvoke/</code>)</strong>
+                  <p>Tu prends tes notes sans te soucier du rangement : ajoute des <code>#tags</code>, des tâches <code>- [ ]</code>, des réunions <code>$</code> ou des instructions <code>/agent</code> (<code>@agent ...</code>).</p>
+                </div>
+              </div>
+              <div class="ai-info-step">
+                <span class="step-badge">2</span>
+                <div>
+                  <strong>Review par ton Agent I.A. (<code>SKILL.md</code> / Prompt)</strong>
+                  <p>En fin de journée ou à la demande, ton agent lit le sas <code>nvoke/</code>, répond à tes commandes <code>@agent</code>, et consolide les informations importantes dans <code>nvoke_topics/</code>.</p>
+                </div>
+              </div>
+              <div class="ai-info-step">
+                <span class="step-badge">3</span>
+                <div>
+                  <strong>Fusion & Archivage automatique (<code>nvoke_archive/</code>)</strong>
+                  <p>Une fois traitées, les notes sont fusionnées dans une archive datée (<code>YYMMDD_nvoke.md</code>) et retirées du sas pour repartir à zéro le lendemain.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button id="okAiInfoBtn" class="btn-primary" type="button">Compris !</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL: FIRST-RUN ONBOARDING -->
+      <div id="onboardingModal" class="modal-backdrop hidden">
+        <div class="modal-card modal-onboarding">
+          <div class="modal-header">
+            <div class="onb-header-title">
+              <span class="onb-logo">⚡</span>
+              <div>
+                <h3>Bienvenue dans Nvoke</h3>
+                <span id="onbStepIndicator" class="onb-step-pill">Étape 1 / 2</span>
+              </div>
+            </div>
+            <button id="onbSkipAllBtn" class="btn-subtle btn-sm" type="button">Passer</button>
+          </div>
+
+          <!-- STEP 1: Dossier & Raccourci -->
+          <div id="onbStep1" class="modal-body onb-step-panel">
+            <p class="onb-lead">Choisis où enregistrer tes notes (<code>.md</code>) et le raccourci pour ouvrir Nvoke à tout moment.</p>
+            <div class="setting-group">
+              <label for="onbNotesDirInput">Dossier des notes</label>
+              <div class="path-selection-row">
+                <input type="text" id="onbNotesDirInput" readonly />
+                <button id="onbBrowseDirBtn" class="btn-subtle" type="button">Parcourir</button>
+              </div>
+              <small class="setting-hint">Tes notes restent 100 % locales en Markdown. Compatible avec Obsidian (recommandé) ou tout autre éditeur.</small>
+            </div>
+            <div class="setting-group">
+              <label for="onbShortcutInput">Raccourci global d'invocation</label>
+              <div class="input-with-desc">
+                <input type="text" id="onbShortcutInput" value="CommandOrControl+Alt+N" />
+                <small>Préconfiguré sur <code>Ctrl + Alt + N</code>. Modifiable à tout moment.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 2: Intégration Agent I.A. -->
+          <div id="onbStep2" class="modal-body onb-step-panel hidden">
+            <p class="onb-lead">Souhaites-tu connecter un assistant I.A. (Antigravity, Claude, Cursor, ChatGPT…) pour trier et archiver automatiquement tes notes ?</p>
+
+            <div id="onbAiInitialChoices" class="onb-ai-initial-choices">
+              <button type="button" id="onbEnableAiBtn" class="ai-choice-card primary">
+                <span class="choice-icon">🤖</span>
+                <span class="choice-title">Oui, configurer mon Second Brain I.A.</span>
+                <span class="choice-desc">Organise mes dossiers de review et génère les prompts prêts à copier.</span>
+              </button>
+              <button type="button" id="onbSkipAiBtn" class="ai-choice-card">
+                <span class="choice-icon">✍️</span>
+                <span class="choice-title">Non merci, prise de notes simple</span>
+                <span class="choice-desc">Tu pourras activer l'intégration I.A. plus tard dans Paramètres (⚙️).</span>
+              </button>
+            </div>
+
+            <div id="onbAiSetupFlow" class="onb-ai-setup-flow hidden">
+              <div id="onbFoldersChoice" class="ai-setup-choice-box">
+                <p class="ai-setup-choice-title">Organisation des dossiers dans <code id="onbRootPreview"></code> :</p>
+                <div class="ai-setup-choice-grid">
+                  <button type="button" id="onbCreateAiFoldersBtn" class="ai-choice-card primary">
+                    <span class="choice-icon">✨</span>
+                    <span class="choice-title">Créer les dossiers</span>
+                    <span class="choice-desc">Crée <code>nvoke_topics</code> et <code>nvoke_archive</code> automatiquement.</span>
+                  </button>
+                  <button type="button" id="onbChooseAiFoldersBtn" class="ai-choice-card">
+                    <span class="choice-icon">📂</span>
+                    <span class="choice-title">Choisir mes dossiers</span>
+                    <span class="choice-desc">Personnaliser les noms des dossiers.</span>
+                  </button>
+                </div>
+              </div>
+
+              <div id="onbCustomFoldersRow" class="obsidian-folders-grid hidden">
+                <div class="folder-col">
+                  <label for="onbTopicsInput">Dossier notes générées</label>
+                  <input type="text" id="onbTopicsInput" value="nvoke_topics" />
+                </div>
+                <div class="folder-col">
+                  <label for="onbArchiveInput">Dossier archives</label>
+                  <input type="text" id="onbArchiveInput" value="nvoke_archive" />
+                </div>
+              </div>
+
+              <div id="onbPromptsReadyBox" class="onb-prompts-ready hidden">
+                <div class="setting-context-box">
+                  <span class="context-box-icon">📋</span>
+                  <div class="context-box-text">
+                    <strong>Prêt !</strong> Copie ces instructions dans ton outil I.A. (comme <code>SKILL.md</code> pour Antigravity/Claude/Cursor, ou en prompt système pour ChatGPT) pour lancer ta première review.
+                  </div>
+                </div>
+                <div class="onb-prompt-actions">
+                  <button type="button" id="onbCopyConsultBtn" class="btn-subtle">📋 Copier Skill Consultation</button>
+                  <button type="button" id="onbCopyReviewBtn" class="btn-subtle">📋 Copier Skill Review</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer modal-actions-row">
+            <button id="onbBackBtn" class="btn-subtle hidden" type="button">&larr; Retour</button>
+            <button id="onbNextBtn" class="btn-primary" type="button">Continuer &rarr;</button>
+            <button id="onbFinishBtn" class="btn-primary hidden" type="button">Commencer à noter</button>
           </div>
         </div>
       </div>
