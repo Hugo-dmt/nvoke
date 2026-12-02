@@ -19,8 +19,17 @@ let updateService = null;
 let resizeSaveTimeout = null;
 let notesWatcher = null;
 let notesWatchDebounce = null;
+let suppressNotesWatcherUntil = 0;
+
+function markInternalNoteWrite() {
+  suppressNotesWatcherUntil = Date.now() + 450;
+}
 
 function setupNotesWatcher(dirPath) {
+  if (notesWatchDebounce) {
+    clearTimeout(notesWatchDebounce);
+    notesWatchDebounce = null;
+  }
   if (notesWatcher) {
     try {
       notesWatcher.close();
@@ -31,9 +40,11 @@ function setupNotesWatcher(dirPath) {
 
   try {
     notesWatcher = fs.watch(dirPath, (_eventType, filename) => {
+      if (Date.now() < suppressNotesWatcherUntil) return;
       if (filename && !filename.endsWith('.md')) return;
       if (notesWatchDebounce) clearTimeout(notesWatchDebounce);
       notesWatchDebounce = setTimeout(() => {
+        if (Date.now() < suppressNotesWatcherUntil) return;
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('notes-dir-changed');
         }
@@ -71,6 +82,18 @@ function createTrayIcon() {
     </svg>
   `;
   return nativeImage.createFromBuffer(Buffer.from(canvas), { width: size, height: size });
+}
+
+function applyStartupSetting(enabled) {
+  if (!app.isPackaged) return;
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: Boolean(enabled),
+      path: process.execPath
+    });
+  } catch (err) {
+    console.warn('Could not update Windows startup setting:', err.message);
+  }
 }
 
 function registerAppShortcut() {
@@ -301,10 +324,12 @@ function setupIpc() {
   });
 
   ipcMain.handle('notes:save', async (_event, { filename, content, oldFilename, isNewNote }) => {
+    markInternalNoteWrite();
     return notesService.saveNote(filename, content, oldFilename, isNewNote);
   });
 
   ipcMain.handle('notes:delete', async (_event, filename) => {
+    markInternalNoteWrite();
     return notesService.deleteNote(filename);
   });
 
@@ -318,26 +343,42 @@ function setupIpc() {
   });
 
   ipcMain.handle('config:update', async (_event, newPartialConfig) => {
+    const prevNotesDir = config.notesDir;
+    const prevShortcut = config.shortcut;
+    const prevAutoCheck = config.autoCheckUpdates;
+    const prevCalUrl = config.calendarIcsUrl;
+    const prevCalExcluded = config.calendarExcludedTerms;
+
     config = { ...config, ...newPartialConfig };
     if (config.isObsidianIntegration && config.obsidianVaultDir) {
       const targetNotesDir = path.join(config.obsidianVaultDir, 'nvoke');
       config.notesDir = targetNotesDir;
       ensureDirSync(config.notesDir);
       ensureDirSync(path.join(config.notesDir, 'images'));
-      notesService.setNotesDir(config.notesDir);
-      setupNotesWatcher(config.notesDir);
-    } else if (newPartialConfig.notesDir) {
+      if (targetNotesDir !== prevNotesDir) {
+        notesService.setNotesDir(config.notesDir);
+        setupNotesWatcher(config.notesDir);
+      }
+    } else if (newPartialConfig.notesDir && newPartialConfig.notesDir !== prevNotesDir) {
+      ensureDirSync(newPartialConfig.notesDir);
       notesService.setNotesDir(newPartialConfig.notesDir);
       setupNotesWatcher(newPartialConfig.notesDir);
     }
     saveConfig(config);
-    if (newPartialConfig.shortcut) {
+    if (newPartialConfig.shortcut && newPartialConfig.shortcut !== prevShortcut) {
       registerAppShortcut();
     }
     if (newPartialConfig.alwaysOnTop !== undefined && mainWindow) {
       mainWindow.setAlwaysOnTop(newPartialConfig.alwaysOnTop);
     }
-    if (newPartialConfig.calendarIcsUrl !== undefined && config.calendarIcsUrl) {
+    if (newPartialConfig.launchAtStartup !== undefined) {
+      applyStartupSetting(newPartialConfig.launchAtStartup);
+    }
+    const calChanged = (
+      (newPartialConfig.calendarIcsUrl !== undefined && newPartialConfig.calendarIcsUrl !== prevCalUrl) ||
+      (newPartialConfig.calendarExcludedTerms !== undefined && newPartialConfig.calendarExcludedTerms !== prevCalExcluded)
+    );
+    if (calChanged && config.calendarIcsUrl) {
       calendarService.getMeetings({
         url: config.calendarIcsUrl,
         excludedTerms: config.calendarExcludedTerms,
@@ -345,10 +386,14 @@ function setupIpc() {
         forceRefresh: true
       }).catch(err => console.warn('Calendar refresh on config update failed:', err.message));
     }
-    if (newPartialConfig.autoCheckUpdates !== undefined && updateService) {
+    if (
+      newPartialConfig.autoCheckUpdates !== undefined &&
+      Boolean(newPartialConfig.autoCheckUpdates) !== Boolean(prevAutoCheck) &&
+      updateService
+    ) {
       if (newPartialConfig.autoCheckUpdates) {
         updateService.startPeriodicChecks(24 * 60 * 60 * 1000, (updateInfo) => {
-          if (mainWindow && !mainWindow.isDestroyed()) {
+          if (updateInfo && updateInfo.updateAvailable && !updateInfo.isDismissed && mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('update:available', updateInfo);
           }
         });
@@ -373,16 +418,27 @@ function setupIpc() {
   ipcMain.handle('app:createAiFolders', async (_event, { rootDir, topicsFolder = 'nvoke_topics', archiveFolder = 'nvoke_archive' } = {}) => {
     const baseDir = rootDir || config.obsidianVaultDir || path.dirname(config.notesDir);
     if (!baseDir) return { ok: false, error: 'Aucun dossier racine spécifié' };
-    const cleanTopics = (topicsFolder || 'nvoke_topics').trim().replace(/^[/\\]+|[/\\]+$/g, '');
-    const cleanArchive = (archiveFolder || 'nvoke_archive').trim().replace(/^[/\\]+|[/\\]+$/g, '');
-    ensureDirSync(baseDir);
-    ensureDirSync(path.join(baseDir, 'nvoke'));
-    ensureDirSync(path.join(baseDir, 'nvoke', 'images'));
-    ensureDirSync(path.join(baseDir, cleanTopics));
-    ensureDirSync(path.join(baseDir, cleanArchive));
+    const resolvedBase = path.resolve(baseDir);
+    const cleanTopics = (topicsFolder || 'nvoke_topics').trim().replace(/^[/\\]+|[/\\]+$/g, '') || 'nvoke_topics';
+    const cleanArchive = (archiveFolder || 'nvoke_archive').trim().replace(/^[/\\]+|[/\\]+$/g, '') || 'nvoke_archive';
+    const resolvedTopics = path.resolve(resolvedBase, cleanTopics);
+    const resolvedArchive = path.resolve(resolvedBase, cleanArchive);
+
+    if (
+      !resolvedTopics.startsWith(resolvedBase + path.sep) ||
+      !resolvedArchive.startsWith(resolvedBase + path.sep)
+    ) {
+      return { ok: false, error: 'Chemin de sous-dossier invalide' };
+    }
+
+    ensureDirSync(resolvedBase);
+    ensureDirSync(path.join(resolvedBase, 'nvoke'));
+    ensureDirSync(path.join(resolvedBase, 'nvoke', 'images'));
+    ensureDirSync(resolvedTopics);
+    ensureDirSync(resolvedArchive);
     return {
       ok: true,
-      rootDir: baseDir,
+      rootDir: resolvedBase,
       topicsFolder: cleanTopics,
       archiveFolder: cleanArchive
     };
@@ -416,15 +472,16 @@ function setupIpc() {
       '@agent Résume cette note de bienvenue et propose-moi 2 idées d\'organisation #nvoke',
       '',
       '## 📊 Tableaux & Raccourcis',
-      '| Commande / Raccourci | Action |',
-      '| --- | --- |',
-      '| `/todo` | Ajouter une case à cocher interactive |',
-      '| `/quote` | Ajouter un bloc citation |',
-      '| `/agent` | Ajouter une instruction `@agent` pour ta review I.A. |',
-      '| `$` | Lier une réunion de ton agenda Outlook (.ics) |',
-      '| `Ctrl + Tab` | Basculer entre Écrire, Notes et Tâches |'
+      '| Commande / Raccourci | Action                                               |',
+      '| -------------------- | ---------------------------------------------------- |',
+      '| `/todo`              | Ajouter une case à cocher interactive                |',
+      '| `/quote`             | Ajouter un bloc citation                             |',
+      '| `/agent`             | Ajouter une instruction `@agent` pour ta review I.A. |',
+      '| `$`                  | Lier une réunion de ton agenda Outlook (.ics)        |',
+      '| `Ctrl + Tab`         | Basculer entre Écrire, Notes et Tâches               |'
     ].join('\n');
 
+    markInternalNoteWrite();
     const saved = notesService.saveNote('Welcome.md', welcomeContent, null, true);
     return { created: true, filename: saved.filename };
   });
@@ -437,18 +494,32 @@ function setupIpc() {
     shell.openPath(config.notesDir);
   });
 
-  ipcMain.handle('app:selectNotesFolder', async () => {
+  ipcMain.handle('app:openFolder', (_event, dirPath) => {
+    if (dirPath && typeof dirPath === 'string') {
+      const resolved = path.resolve(dirPath.trim());
+      if (fs.existsSync(resolved)) {
+        try {
+          if (fs.statSync(resolved).isDirectory()) {
+            shell.openPath(resolved);
+            return true;
+          }
+        } catch (_e) {}
+      }
+    }
+    shell.openPath(config.notesDir);
+    return false;
+  });
+
+  ipcMain.handle('app:selectNotesFolder', async (_event, defaultPath) => {
+    const startPath = (defaultPath && typeof defaultPath === 'string' && fs.existsSync(defaultPath))
+      ? defaultPath
+      : config.notesDir;
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ['openDirectory', 'createDirectory'],
-      defaultPath: config.notesDir
+      defaultPath: startPath
     });
     if (!result.canceled && result.filePaths.length > 0) {
-      const selectedPath = result.filePaths[0];
-      config.notesDir = selectedPath;
-      saveConfig(config);
-      notesService.setNotesDir(selectedPath);
-      setupNotesWatcher(selectedPath);
-      return selectedPath;
+      return result.filePaths[0];
     }
     return null;
   });
@@ -490,6 +561,11 @@ function setupIpc() {
     updateService.openDownload(url);
   });
 
+  ipcMain.handle('updater:install', async () => {
+    if (!updateService) updateService = new UpdateService();
+    return updateService.installAndRestart();
+  });
+
   ipcMain.handle('updater:dismiss', async (_event, version) => {
     if (!updateService) updateService = new UpdateService();
     updateService.dismissVersion(version);
@@ -518,6 +594,7 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  applyStartupSetting(config.launchAtStartup !== false);
   setupTray();
   registerAppShortcut();
   setupIpc();
@@ -526,7 +603,7 @@ app.whenReady().then(() => {
   updateService = new UpdateService();
   if (config.autoCheckUpdates !== false) {
     updateService.startPeriodicChecks(24 * 60 * 60 * 1000, (updateInfo) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
+      if (updateInfo && updateInfo.updateAvailable && !updateInfo.isDismissed && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('update:available', updateInfo);
       }
     });
@@ -557,6 +634,10 @@ app.on('will-quit', () => {
       updateService.stopPeriodicChecks();
     } catch (_e) {}
     updateService = null;
+  }
+  if (notesWatchDebounce) {
+    clearTimeout(notesWatchDebounce);
+    notesWatchDebounce = null;
   }
   if (notesWatcher) {
     try {

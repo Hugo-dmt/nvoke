@@ -8,8 +8,9 @@
     "start": "electron .",
     "icons": "node ./node_modules/electron/cli.js generate_icons.js && node make_ico.js",
     "pack": "electron-builder --dir",
-    "build": "electron-builder --win portable",
-    "dist": "electron-builder --win nsis",
+    "build": "electron-builder --win nsis --publish never",
+    "build:portable": "electron-builder --win portable",
+    "dist": "electron-builder --win nsis --publish never",
     "release": "node scripts/publish-release.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -19,16 +20,34 @@
     "directories": {
       "output": "dist"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Hugo-dmt",
+        "repo": "nvoke",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": [
         {
-          "target": "portable",
+          "target": "nsis",
           "arch": [
             "x64"
           ]
         }
       ],
       "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Nvoke",
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "runAfterFinish": true
     },
     "files": [
       "src/**/*",
@@ -50,6 +69,7 @@
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "node-ical": "^0.27.3"
   }
 }

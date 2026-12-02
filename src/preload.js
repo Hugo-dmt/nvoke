@@ -15,7 +15,8 @@ contextBridge.exposeInMainWorld('api', {
 
   hideApp: (options) => ipcRenderer.invoke('app:hide', options),
   openNotesFolder: () => ipcRenderer.invoke('app:openNotesFolder'),
-  selectNotesFolder: () => ipcRenderer.invoke('app:selectNotesFolder'),
+  openFolder: (dirPath) => ipcRenderer.invoke('app:openFolder', dirPath),
+  selectNotesFolder: (defaultPath) => ipcRenderer.invoke('app:selectNotesFolder', defaultPath),
   selectObsidianVault: () => ipcRenderer.invoke('app:selectObsidianVault'),
   createAiFolders: (opts) => ipcRenderer.invoke('app:createAiFolders', opts),
   createWelcomeNote: () => ipcRenderer.invoke('app:createWelcomeNote'),
@@ -47,6 +48,7 @@ contextBridge.exposeInMainWorld('api', {
   getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   openRelease: (url) => ipcRenderer.invoke('updater:openRelease', url),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
   dismissUpdate: (version) => ipcRenderer.invoke('updater:dismiss', version),
   onUpdateAvailable: (callback) => {
     ipcRenderer.removeAllListeners('update:available');

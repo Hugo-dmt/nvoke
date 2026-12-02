@@ -19,9 +19,10 @@ const DEFAULT_CONFIG = {
   calendarExcludedTerms: 'NOTO2A',
   isObsidianIntegration: false,
   obsidianVaultDir: '',
-  obsidianProjectsFolder: '01_Projets',
-  obsidianArchivesFolder: '04_Archives/nvoke',
+  obsidianProjectsFolder: 'nvoke_topics',
+  obsidianArchivesFolder: 'nvoke_archive',
   autoCheckUpdates: true,
+  launchAtStartup: true,
   pinnedNoteFilename: null,
   hasCompletedOnboarding: false,
   aiFoldersConfigured: false

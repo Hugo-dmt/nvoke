@@ -311,6 +311,14 @@
                   </label>
                   <small class="setting-hint">Dès que tu cliques ailleurs, Nvoke sauvegarde et se masque. Utilise le cadenas (<code>Alt+L</code>) en haut pour le verrouiller ponctuellement.</small>
                 </div>
+
+                <div class="setting-group checkbox-row">
+                  <label>
+                    <input type="checkbox" id="launchAtStartupCheckbox" />
+                    Lancer Nvoke au démarrage de Windows
+                  </label>
+                  <small class="setting-hint">Recommandé : Nvoke démarre discrètement en arrière-plan pour rester invocable à tout moment avec <code>Ctrl+Alt+N</code>.</small>
+                </div>
               </div>
 
               <!-- SECTION 2: STOCKAGE & AGENT I.A. -->
@@ -497,12 +505,12 @@
                 <div class="setting-context-box">
                   <span class="context-box-icon">🚀</span>
                   <div class="context-box-text">
-                    <strong>Mises à jour GitHub</strong> : Nvoke peut vérifier une fois par jour si une nouvelle release est disponible sur GitHub et t'afficher une bannière discrète pour la télécharger.
+                    <strong>Mises à jour automatiques</strong> : Nvoke vérifie chaque jour les nouvelles versions sur GitHub, les télécharge en arrière-plan et te propose de redémarrer en 1 clic pour appliquer la mise à jour.
                   </div>
                 </div>
 
                 <div class="setting-updates-section">
-                  <div class="setting-checkbox-row">
+                  <div class="setting-group checkbox-row">
                     <label>
                       <input type="checkbox" id="autoCheckUpdatesCheckbox" />
                       Vérifier automatiquement les mises à jour (quotidien)
@@ -512,7 +520,8 @@
                     <button type="button" id="manualCheckUpdateBtn" class="btn-subtle">
                       <span>🔄 Vérifier maintenant</span>
                     </button>
-                    <span id="updateCheckStatus" class="update-status-text">Version actuelle : <strong id="currentAppVersionLabel">v1.0.0</strong></span>
+                    <span class="update-version-pill">Version actuelle : <strong id="currentAppVersionLabel">v1.0.0</strong></span>
+                    <span id="updateCheckStatus" class="update-status-text"></span>
                   </div>
                 </div>
               </div>
@@ -566,8 +575,8 @@
                   <span class="shortcut-keys"><kbd>Espace</kbd></span>
                 </div>
                 <div class="shortcut-row">
-                  <span class="shortcut-desc">Valider la note (#validé)</span>
-                  <span class="shortcut-keys"><kbd>V</kbd></span>
+                  <span class="shortcut-desc">Épingler / Désépingler la note</span>
+                  <span class="shortcut-keys"><kbd>P</kbd></span>
                 </div>
                 <div class="shortcut-row">
                   <span class="shortcut-desc">Ouvrir la note sélectionnée</span>
@@ -617,19 +626,19 @@
                   <span class="shortcut-desc">Menu des commandes Slash</span>
                   <span class="shortcut-keys"><kbd>/</kbd></span>
                 </div>
+                <div class="shortcut-row">
+                  <span class="shortcut-desc">Lier une réunion Outlook</span>
+                  <span class="shortcut-keys"><kbd>$</kbd></span>
+                </div>
               </div>
 
               <div class="shortcut-category full-width">
-                <h4>Commandes Slash disponibles</h4>
+                <h4>Commandes rapides disponibles</h4>
                 <div class="slash-shortcuts-summary">
-                  <div class="slash-item-chip"><code>/code</code> Bloc de code</div>
-                  <div class="slash-item-chip"><code>/todo</code> Tâche à cocher</div>
-                  <div class="slash-item-chip"><code>/quote</code> Citation</div>
-                  <div class="slash-item-chip"><code>/h1</code> Titre H1</div>
-                  <div class="slash-item-chip"><code>/h2</code> Titre H2</div>
-                  <div class="slash-item-chip"><code>/h3</code> Titre H3</div>
-                  <div class="slash-item-chip"><code>/h4</code> Titre H4</div>
-                  <div class="slash-item-chip"><code>/bullet</code> Liste à puces</div>
+                  <div class="slash-item-chip"><code>/todo</code> Tâche à cocher interactive</div>
+                  <div class="slash-item-chip"><code>/quote</code> Bloc citation</div>
+                  <div class="slash-item-chip"><code>/agent</code> Instruction pour ton agent I.A.</div>
+                  <div class="slash-item-chip"><code>$</code> Réunion du calendrier (.ics)</div>
                 </div>
               </div>
             </div>
@@ -816,6 +825,6 @@
     </main>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

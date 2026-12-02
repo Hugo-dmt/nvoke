@@ -13,6 +13,7 @@
   --primary: #0d9488;
   --primary-hover: #14b8a6;
   --primary-light: rgba(13, 148, 136, 0.18);
+  --orange: #ff6422;
   
   --tag-bg: rgba(13, 148, 136, 0.2);
   --tag-text: #2dd4bf;
@@ -41,6 +42,7 @@ body.theme-light {
   --primary: #0d9488;
   --primary-hover: #0f766e;
   --primary-light: rgba(13, 148, 136, 0.16);
+  --orange: #ea580c;
   
   --shadow-window: 0 25px 50px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.12);
 }
@@ -1563,6 +1565,7 @@ body.theme-light .note-card.is-pinned {
 }
 
 .note-card:hover .note-card-actions,
+.note-card.keyboard-selected .note-card-actions,
 .note-card.is-pinned .note-card-actions {
   opacity: 1;
 }
@@ -3618,8 +3621,14 @@ body.theme-dark .btn-update-dismiss:hover {
 .update-check-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 8px;
+}
+
+.update-version-pill {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .update-status-text {

@@ -1,71 +1,53 @@
 # Nvoke ⚡
 
-Application de prise de notes ultra-légère, rapide et non-intrusive pour Windows.
-Elle réside en tâche de fond dans la zone de notification (systray) et s'invoque instantanément en superposition de l'écran par raccourci clavier.
+Bloc-notes flottant ultra-léger pour Windows, invoqué instantanément par raccourci clavier et pensé pour alimenter ton **Second Brain** avec ton **Agent I.A.**
 
 ---
 
-## 🚀 Démarrage rapide
+## 📥 Installation & Mises à jour automatiques
 
-Dans un terminal PowerShell ou invite de commandes dans ce dossier :
+1. Télécharge l'installeur **`Nvoke-Setup-X.Y.Z.exe`** depuis la **[dernière Release GitHub](https://github.com/Hugo-dmt/nvoke/releases/latest)**.
+2. Lance l'exécutable : l'installation se fait en **1 clic** et Nvoke démarre automatiquement (icône dans la barre des tâches).
+3. Au premier lancement, un **assistant en 2 étapes** configure ton espace et ouvre une note interactive `Welcome.md` pour tester l'éditeur.
+4. **Mises à jour automatiques** : une fois installé, Nvoke vérifie chaque jour les nouveautés, télécharge les mises à jour en arrière-plan et les applique automatiquement.
+
+---
+
+## 🤖 Interaction avec ton Agent I.A. (Second Brain)
+
+Nvoke transforme tes prises de notes rapides en matière directement exploitable par **Antigravity, Claude Code, Cursor, ChatGPT ou Claude Web** :
+
+- **Architecture claire (compatible Obsidian ou dossier local)** :
+  - `nvoke/` : ton sas de capture rapide (avec sous-dossier `images/`).
+  - `nvoke_topics/` : tes fiches projets / thématiques consolidées.
+  - `nvoke_archive/` : tes notes déjà traitées et archivées.
+- **Directives `@agent` dans tes notes** : tape `/agent` (ou `@agent`) dans n'importe quelle note pour laisser une instruction à ton I.A. (ex: `@agent résume cette réu et liste les actions`). Elle les traitera en priorité lors de la review.
+- **Skills prêts à copier (⚙️ Paramètres → Stockage & Agent I.A.)** : Nvoke génère automatiquement 2 configurations adaptées à tes vrais chemins locaux, au format **`SKILL.md`** ou **`Prompt universel`** :
+  1. **Consultation & Briefing** : interroger tes notes, préparer ta journée ou retrouver un arbitrage passé.
+  2. **Review journalière** : trier ton sas, exécuter tes directives `@agent`, ventiler dans tes dossiers sujets et archiver.
+
+---
+
+## ⌨️ Essentiel des raccourcis & commandes
+
+| Raccourci / Commande | Action |
+|---|---|
+| **`Ctrl + Alt + N`** *(global)* | Afficher / masquer Nvoke n'importe où sous Windows |
+| **`Ctrl + N`** / **`Ctrl + Tab`** | Nouvelle note / Basculer entre **Écrire → Notes → Tâches** |
+| **`Alt + C`** / **`Alt + L`** | Mode Compagnon (colonne 25 %) / Verrouiller la fenêtre |
+| **`/`** *(`/todo`, `/quote`, `/agent`)* | Menu des commandes rapides + tableaux Markdown & collage d'images (`Ctrl + V`) |
+| **`$`** | Insérer une réunion depuis ton calendrier Outlook (`.ics`) |
+| **`P`** *(dans Notes)* | Épingler / désépingler une note en accès rapide dans la barre supérieure 📌 |
+| **`Ctrl + ?`** | Afficher l'aide-mémoire complet dans l'application |
+
+---
+
+<details>
+<summary>🛠️ Pour les développeurs (lancer depuis les sources)</summary>
+
 ```powershell
+npm install
 npm start
 ```
 
-L'application démarre, se loge dans la barre d'état système (systray) et s'ouvre immédiatement au premier lancement.
-
----
-
-## ⌨️ Raccourcis Clavier & Éditeur
-
-| Raccourci | Action |
-|---|---|
-| **`Ctrl + Alt + N`** *(global)* | **Invoquer / Masquer** Nvoke n'importe où sous Windows |
-| **`Ctrl + Tab`** | **Bascule circulaire** entre **Écrire** → **Explorer** → **Todos** |
-| **`Alt + C`** | **Mode Compagnon réunion** (colonne 25% bord-à-bord à droite de l'écran) |
-| **`Alt + L`** | **Verrouiller / Déverrouiller** le maintien de la fenêtre à la perte de focus |
-| **`Ctrl + ?`** / **`Ctrl + /`** | **Aide-mémoire** des raccourcis et de la syntaxe Markdown |
-| **`Tab`** / **`Shift + Tab`** | **Sortir du formatage inline** ou **indenter / désindenter** d'un niveau |
-| **`Shift + Entrée`** *(dans liste)* | **Saut de ligne indenté** sous la puce en cours sans créer de nouvelle puce |
-| **`Ctrl + N`** | **Créer une nouvelle note** vierge (enregistre l'active automatiquement) |
-| **`Échap`** | **Sauvegarder, réinitialiser** sur une note vierge et masquer l'overlay |
-| **`Ctrl + B`** | Entoure la sélection avec `**gras**` |
-| **`Ctrl + I`** | Entoure la sélection avec `*italique*` |
-| **`Ctrl + U`** | Entoure la sélection avec `<u>souligné</u>` |
-| **`Ctrl + S`** | Forcer l'enregistrement immédiat |
-| **`Flèches Haut / Bas`** + **`Entrée`** | Naviguer dans les notes (**Explorer**) ou les tâches (**Todos**) |
-| **`V`** *(dans Explorer)* | Valider / Dévalider la note sélectionnée (`#validé` + coche tous ses todos) |
-| **`Espace`** *(dans Todos)* | Cocher / Décocher la tâche sélectionnée |
-
----
-
-## ⚡ Slash Commands & Réunions (`$`)
-
-Tape `/` dans l'éditeur pour ouvrir le menu contextuel (ou la commande suivie d'`Espace` / `Entrée`) :
-- **`/todo`** : Insère une tâche `- [ ] ` (supporte une échéance `YYMMDD` en début de tâche ou via le calendrier interactif 📅)
-- **`/h1`**, **`/h2`**, **`/h3`**, **`/h4`** : Insère un titre de niveau 1 à 4
-- **`/bullet`** : Démarre une liste à puces `- `
-- **`/quote`** : Démarre une citation `> `
-- **`/code`** : Insère un bloc de code préformaté ` ```...``` `
-- **`$`** *(dans le titre ou l'éditeur)* : Ouvre le sélecteur de réunions Outlook (`.ics`) du jour et de la semaine pour insérer un tag `$Réunion`
-
----
-
-## 🖼️ Gestion des Images par collage (Paste) & Redimensionnement
-
-- Fais un simple **`Ctrl + V`** d'une image (capture d'écran, presse-papier) directement dans l'éditeur.
-- L'image est enregistrée dans le sous-dossier `images/` de ton dossier de notes (`img_<timestamp>_<id>.png`) et servie via le protocole sécurisé `safe-notes://`.
-- Redimensionne la hauteur de l'image directement à la souris via sa poignée inférieure.
-- **Nettoyage automatique** : Lors de la suppression d'une note dans l'explorateur, ses images qui ne sont plus référencées par aucune autre note sont automatiquement supprimées du dossier `images/`.
-
----
-
-## ✨ Fonctionnalités & Architecture
-
-- **Zéro perte de données & Synchronisation temps réel** : Auto-save debouncé avec cache mémoire intelligent (`mtimeMs` + `size`) et surveillance `fs.watch` du dossier de notes (cohabitation transparente avec `/hro-notes-review`).
-- **Format 100% ouvert** : Toutes les notes sont des fichiers `.md` stockés dans ton dossier de notes configuré.
-- **Indexation dynamique des `#tags`, `@mentions` et `$réunions`** : Mise en valeur automatique sous forme de pastilles colorées persistantes et filtrage instantané dans l'Explorateur.
-- **Gestionnaire de Todos Split-View** : Agrégation de toutes les tâches à travers tes notes avec tri par échéance (`YYMMDD`), indicateurs de retard, aperçu contextuel interactif de la note source et validation rapide.
-- **Thème Sombre & Thème Clair Ardoise** : Bascule instantanée depuis la barre d'outils.
-- **Intégration Obsidian & Second Brain I.A.** : Connexion directe à un coffre Obsidian avec sas `nvoke/` et génération automatique de skills prêts à copier pour agents IA (Antigravity, Claude Code, Cursor, ChatGPT).
-- **Mises à jour intégrées** : Notification automatique quotidienne dès qu'une nouvelle release est disponible sur GitHub avec téléchargement en 1 clic.
+</details>

@@ -79,7 +79,8 @@ async function main() {
   }
 
   // 5. Commit version bump on dev
-  run('git add package.json package-lock.json');
+  const filesToAdd = fs.existsSync(lockPath) ? 'package.json package-lock.json' : 'package.json';
+  run(`git add ${filesToAdd}`);
   run(`git commit -m "chore(release): bump version to ${tag}"`);
   console.log(`✅ Version incrémentée à ${tag} sur la branche locale dev.`);
 
@@ -101,10 +102,10 @@ async function main() {
   run(`git tag -a ${tag} -m "Release ${tag}"`);
   console.log(`✅ Tag ${tag} créé.`);
 
-  // 9. Build standalone executable locally
-  console.log(`\n🔨 Compilation locale de l'exécutable portable Nvoke (${tag})...`);
+  // 9. Build NSIS installer locally as a pre-push sanity check
+  console.log(`\n🔨 Compilation locale de l'installeur Windows (NSIS) Nvoke (${tag})...`);
   run('npm run build', true);
-  console.log(`✅ Exécutable et package générés avec succès dans dist/ !`);
+  console.log(`✅ Installeur et métadonnées générés avec succès dans dist/ !`);
 
   // 10. Push ONLY main and tags to origin (dev stays 100% local)
   console.log(`\n📡 Envoi de la branche main et du tag ${tag} vers GitHub...`);
