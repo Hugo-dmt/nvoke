@@ -44,6 +44,7 @@ export const dom = {
   tabTodosBtn: document.getElementById('tabTodosBtn'),
   tabPinnedBtn: document.getElementById('tabPinnedBtn'),
   tabPinnedLabel: document.getElementById('tabPinnedLabel'),
+  tabUnpinBtn: document.getElementById('tabUnpinBtn'),
   newNoteBtn: document.getElementById('newNoteBtn'),
   companionModeBtn: document.getElementById('companionModeBtn'),
   lockBtn: document.getElementById('lockBtn'),

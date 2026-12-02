@@ -1001,6 +1001,19 @@ if (dom.tabPinnedBtn) {
     }
   });
 }
+if (dom.tabUnpinBtn) {
+  const handleUnpin = (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (state.appConfig && state.appConfig.pinnedNoteFilename) {
+      togglePinNote({ filename: state.appConfig.pinnedNoteFilename }, e);
+    }
+  };
+  dom.tabUnpinBtn.addEventListener('click', handleUnpin);
+  dom.tabUnpinBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') handleUnpin(e);
+  });
+}
 dom.newNoteBtn.addEventListener('click', () => createNewNote());
 dom.companionModeBtn.addEventListener('click', async () => {
   await window.api.toggleCompanionMode();

@@ -272,6 +272,28 @@ body.theme-light .nav-tab-pinned.is-active-pinned {
   white-space: nowrap;
 }
 
+.pinned-tab-unpin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 700;
+  opacity: 0.7;
+  margin-left: 2px;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+
+.pinned-tab-unpin:hover {
+  opacity: 1;
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+
 .counter-pill {
   font-size: 10px;
   background: var(--border-color);
