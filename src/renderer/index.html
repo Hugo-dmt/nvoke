@@ -240,190 +240,243 @@
         </div>
       </section>
 
-      <!-- MODAL: SETTINGS -->
-      <div id="settingsModal" class="modal-backdrop hidden">
-        <div class="modal-card">
-          <div class="modal-header">
-            <h3>Paramètres Nvoke</h3>
-            <button id="closeSettingsBtn" class="btn-icon">&times;</button>
-          </div>
-          <div class="modal-body">
-            <div class="setting-group">
-              <label for="shortcutInput">Raccourci Global d'invocation</label>
-              <div class="input-with-desc">
-                <input type="text" id="shortcutInput" value="CommandOrControl+Alt+N" />
-                <small>Exemples : <code>CommandOrControl+Alt+N</code>, <code>Alt+Space</code>, <code>Control+Shift+Space</code></small>
+      <!-- PANEL: SETTINGS (Full-size below top bar) -->
+      <div id="settingsModal" class="settings-panel-overlay hidden">
+        <div class="settings-panel-shell">
+          <!-- Left Navigation Sidebar -->
+          <aside class="settings-sidebar">
+            <div class="settings-sidebar-header">
+              <h3>Paramètres</h3>
+            </div>
+            <nav class="settings-nav" aria-label="Thèmes de paramètres">
+              <button type="button" class="settings-nav-item active" data-section="general">
+                <span class="settings-nav-icon">⚡</span>
+                <span class="settings-nav-label">Général & Fenêtre</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-section="storage">
+                <span class="settings-nav-icon">📁</span>
+                <span class="settings-nav-label">Stockage & Obsidian</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-section="calendar">
+                <span class="settings-nav-icon">📅</span>
+                <span class="settings-nav-label">Calendrier Outlook</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-section="ai">
+                <span class="settings-nav-icon">🤖</span>
+                <span class="settings-nav-label">Agent I.A. & Skills</span>
+              </button>
+              <button type="button" class="settings-nav-item" data-section="updates">
+                <span class="settings-nav-icon">🔄</span>
+                <span class="settings-nav-label">Mises à jour</span>
+              </button>
+            </nav>
+          </aside>
+
+          <!-- Right Content Area -->
+          <div class="settings-main">
+            <div class="settings-main-header">
+              <div class="settings-main-title-wrap">
+                <h4 id="settingsSectionTitle">Général & Fenêtre</h4>
+                <p id="settingsSectionDesc">Raccourci d'invocation et comportement de la fenêtre.</p>
               </div>
+              <button id="closeSettingsBtn" class="btn-icon" title="Fermer les paramètres (Échap)">&times;</button>
             </div>
 
-            <div class="setting-group checkbox-row obsidian-toggle-row">
-              <label>
-                <input type="checkbox" id="obsidianIntegrationCheckbox" />
-                <span class="obsidian-label-text">
-                  <span class="obsidian-icon">💎</span> Intégration Obsidian (Second Brain)
-                </span>
-              </label>
-              <small class="setting-hint">Liez Nvoke à votre coffre Obsidian pour capturer à la volée et automatiser le rangement avec votre agent I.A.</small>
-            </div>
-
-            <!-- Normal Storage (shown when Obsidian is UNCHECKED) -->
-            <div id="normalStorageContainer" class="setting-group">
-              <label>Dossier de stockage des notes (.md)</label>
-              <div class="path-selection-row">
-                <input type="text" id="notesDirInput" readonly />
-                <button id="browseNotesDirBtn" class="btn-subtle" type="button">Parcourir</button>
-                <button id="openNotesDirBtn" class="btn-subtle" type="button" title="Ouvrir dans l'Explorateur Windows">Ouvrir</button>
-              </div>
-            </div>
-
-            <!-- Obsidian Storage (shown when Obsidian is CHECKED) -->
-            <div id="obsidianStorageContainer" class="obsidian-storage-container hidden">
-              <div class="setting-group">
-                <label>Dossier racine de votre coffre Obsidian (Vault)</label>
-                <div class="path-selection-row">
-                  <input type="text" id="obsidianVaultInput" placeholder="Ex: C:\Users\...\MonVault" readonly />
-                  <button id="browseObsidianVaultBtn" class="btn-subtle" type="button">Parcourir Vault</button>
-                  <button id="openObsidianVaultBtn" class="btn-subtle" type="button" title="Ouvrir le coffre dans l'Explorateur">Ouvrir</button>
-                </div>
-                <div class="obsidian-sas-info">
-                  <span class="sas-badge">📥 Sas Nvoke</span>
-                  <span class="sas-path">Les notes et images sont stockées dans : <code id="obsidianSasPathPreview">[Vault]/nvoke</code></span>
-                </div>
-              </div>
-
-              <div class="setting-group obsidian-folders-grid">
-                <div class="folder-col">
-                  <label for="obsidianProjectsInput">Dossier Projets / Notes longues</label>
-                  <input type="text" id="obsidianProjectsInput" placeholder="01_Projets" value="01_Projets" />
-                  <small>Dossier où l'agent range les chantiers et notes continues.</small>
-                </div>
-                <div class="folder-col">
-                  <label for="obsidianArchivesInput">Dossier d'archivage quotidien</label>
-                  <input type="text" id="obsidianArchivesInput" placeholder="04_Archives/nvoke" value="04_Archives/nvoke" />
-                  <small>Dossier où l'agent fusionne vos notes quotidiennes traitées.</small>
-                </div>
-              </div>
-            </div>
-
-            <div class="setting-group checkbox-row">
-              <label>
-                <input type="checkbox" id="alwaysOnTopCheckbox" />
-                Toujours au premier plan quand la modale est affichée
-              </label>
-            </div>
-
-            <div class="setting-group checkbox-row">
-              <label>
-                <input type="checkbox" id="hideOnBlurCheckbox" />
-                Masquer automatiquement la modale lors de la perte de focus
-              </label>
-            </div>
-
-            <hr class="setting-divider" />
-
-            <div class="setting-group">
-              <label for="calendarIcsUrlInput">📅 Lier mon calendrier Outlook (Flux .ics)</label>
-              <div class="input-with-desc">
-                <input type="text" id="calendarIcsUrlInput" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" />
-                <small>Procédure : Dans Outlook Web &rarr; <strong>Paramètres (⚙️)</strong> &rarr; <strong>Calendrier</strong> &rarr; <strong>Calendriers partagés</strong> &rarr; <em>Publier un calendrier</em> &rarr; Copier le lien <strong>ICS</strong>.</small>
-              </div>
-            </div>
-
-            <div class="setting-group">
-              <label for="calendarExcludedTermsInput">Termes / Blocs exclus (séparés par des virgules)</label>
-              <div class="input-with-desc">
-                <input type="text" id="calendarExcludedTermsInput" placeholder="NOTO2A, FOCUS, PERSO..." value="NOTO2A" />
-                <small>Les réunions contenant ces mots-clés seront ignorées de l'autocomplétion $ (ex: blocs de travail <code>NOTO2A</code>).</small>
-              </div>
-            </div>
-
-            <div class="setting-group calendar-test-row">
-              <button id="testCalendarBtn" class="btn-subtle" type="button">🔄 Tester le flux calendrier</button>
-              <span id="testCalendarStatus" class="calendar-status-text"></span>
-            </div>
-
-            <!-- SECTION : Intégration Agent I.A. (visible when Obsidian is checked) -->
-            <div id="aiIntegrationSection" class="ai-integration-section hidden">
-              <hr class="setting-divider" />
-              <div class="ai-section-header">
-                <div class="ai-section-title">
-                  <span class="ai-sparkle-icon">🤖</span>
-                  <h4>Intégration avec votre agent I.A.</h4>
-                </div>
-                <p class="ai-section-desc">
-                  Copiez ces instructions pour doter votre agent d'intelligence locale (Claude Code, Antigravity, Cursor, ChatGPT, etc.) des compétences pour interroger et ranger votre Second Brain.
-                </p>
-              </div>
-
-              <!-- Skill 1 : Consultation des notes -->
-              <div class="ai-skill-card">
-                <div class="ai-skill-header">
-                  <div class="ai-skill-title-block">
-                    <span class="ai-skill-badge">Cockpit & Recherche</span>
-                    <h5>Skill de consultation des notes</h5>
-                    <p class="ai-skill-subtitle">Sert à interroger vos notes pour avoir un plan de journée, préparer vos réunions et retrouver des arbitrages passés.</p>
+            <div class="settings-content-scroll">
+              <!-- SECTION 1: GÉNÉRAL & FENÊTRE -->
+              <div id="settingsSectionGeneral" class="settings-section active" data-section="general">
+                <div class="setting-group">
+                  <label for="shortcutInput">Raccourci Global d'invocation</label>
+                  <div class="input-with-desc">
+                    <input type="text" id="shortcutInput" value="CommandOrControl+Alt+N" />
+                    <small>Exemples : <code>CommandOrControl+Alt+N</code>, <code>Alt+Space</code>, <code>Control+Shift+Space</code></small>
                   </div>
-                  <div class="ai-skill-actions">
-                    <div class="skill-tab-switch">
-                      <button type="button" class="skill-tab-btn active" data-skill="consult" data-tab="skill">SKILL.md</button>
-                      <button type="button" class="skill-tab-btn" data-skill="consult" data-tab="prompt">Prompt universel</button>
+                </div>
+
+                <div class="setting-group checkbox-row">
+                  <label>
+                    <input type="checkbox" id="alwaysOnTopCheckbox" />
+                    Toujours au premier plan quand la fenêtre est affichée
+                  </label>
+                </div>
+
+                <div class="setting-group checkbox-row">
+                  <label>
+                    <input type="checkbox" id="hideOnBlurCheckbox" />
+                    Masquer automatiquement la fenêtre lors de la perte de focus
+                  </label>
+                </div>
+              </div>
+
+              <!-- SECTION 2: STOCKAGE & OBSIDIAN -->
+              <div id="settingsSectionStorage" class="settings-section" data-section="storage">
+                <div class="setting-group checkbox-row obsidian-toggle-row">
+                  <label>
+                    <input type="checkbox" id="obsidianIntegrationCheckbox" />
+                    <span class="obsidian-label-text">
+                      <span class="obsidian-icon">💎</span> Intégration Obsidian (Second Brain)
+                    </span>
+                  </label>
+                  <small class="setting-hint">Liez Nvoke à votre coffre Obsidian pour capturer à la volée et automatiser le rangement avec votre agent I.A.</small>
+                </div>
+
+                <!-- Normal Storage (shown when Obsidian is UNCHECKED) -->
+                <div id="normalStorageContainer" class="setting-group">
+                  <label>Dossier de stockage des notes (.md)</label>
+                  <div class="path-selection-row">
+                    <input type="text" id="notesDirInput" readonly />
+                    <button id="browseNotesDirBtn" class="btn-subtle" type="button">Parcourir</button>
+                    <button id="openNotesDirBtn" class="btn-subtle" type="button" title="Ouvrir dans l'Explorateur Windows">Ouvrir</button>
+                  </div>
+                </div>
+
+                <!-- Obsidian Storage (shown when Obsidian is CHECKED) -->
+                <div id="obsidianStorageContainer" class="obsidian-storage-container hidden">
+                  <div class="setting-group">
+                    <label>Dossier racine de votre coffre Obsidian (Vault)</label>
+                    <div class="path-selection-row">
+                      <input type="text" id="obsidianVaultInput" placeholder="Ex: C:\Users\...\MonVault" readonly />
+                      <button id="browseObsidianVaultBtn" class="btn-subtle" type="button">Parcourir Vault</button>
+                      <button id="openObsidianVaultBtn" class="btn-subtle" type="button" title="Ouvrir le coffre dans l'Explorateur">Ouvrir</button>
                     </div>
-                    <button type="button" id="copyConsultSkillBtn" class="btn-copy-skill" title="Copier dans le presse-papier">
-                      <span class="copy-icon">📋</span> <span class="copy-text">Copier</span>
-                    </button>
-                  </div>
-                </div>
-                <div class="ai-skill-preview-wrap">
-                  <pre><code id="consultSkillPreview" class="ai-skill-code"></code></pre>
-                </div>
-              </div>
-
-              <!-- Skill 2 : Review journalière des notes -->
-              <div class="ai-skill-card">
-                <div class="ai-skill-header">
-                  <div class="ai-skill-title-block">
-                    <span class="ai-skill-badge review">Triage & Archivage</span>
-                    <h5>Skill de review journalière des notes</h5>
-                    <p class="ai-skill-subtitle">Sert à trier votre sas quotidien, enrichir vos dossiers projets, valider vos todos et archiver les notes traitées.</p>
-                  </div>
-                  <div class="ai-skill-actions">
-                    <div class="skill-tab-switch">
-                      <button type="button" class="skill-tab-btn active" data-skill="review" data-tab="skill">SKILL.md</button>
-                      <button type="button" class="skill-tab-btn" data-skill="review" data-tab="prompt">Prompt universel</button>
+                    <div class="obsidian-sas-info">
+                      <span class="sas-badge">📥 Sas Nvoke</span>
+                      <span class="sas-path">Les notes et images sont stockées dans : <code id="obsidianSasPathPreview">[Vault]/nvoke</code></span>
                     </div>
-                    <button type="button" id="copyReviewSkillBtn" class="btn-copy-skill" title="Copier dans le presse-papier">
-                      <span class="copy-icon">📋</span> <span class="copy-text">Copier</span>
-                    </button>
+                  </div>
+
+                  <div class="setting-group obsidian-folders-grid">
+                    <div class="folder-col">
+                      <label for="obsidianProjectsInput">Dossier Projets / Notes longues</label>
+                      <input type="text" id="obsidianProjectsInput" placeholder="01_Projets" value="01_Projets" />
+                      <small>Dossier où l'agent range les chantiers et notes continues.</small>
+                    </div>
+                    <div class="folder-col">
+                      <label for="obsidianArchivesInput">Dossier d'archivage quotidien</label>
+                      <input type="text" id="obsidianArchivesInput" placeholder="04_Archives/nvoke" value="04_Archives/nvoke" />
+                      <small>Dossier où l'agent fusionne vos notes quotidiennes traitées.</small>
+                    </div>
                   </div>
                 </div>
-                <div class="ai-skill-preview-wrap">
-                  <pre><code id="reviewSkillPreview" class="ai-skill-code"></code></pre>
+              </div>
+
+              <!-- SECTION 3: CALENDRIER OUTLOOK -->
+              <div id="settingsSectionCalendar" class="settings-section" data-section="calendar">
+                <div class="setting-group">
+                  <label for="calendarIcsUrlInput">📅 Lier mon calendrier Outlook (Flux .ics)</label>
+                  <div class="input-with-desc">
+                    <input type="text" id="calendarIcsUrlInput" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" />
+                    <small>Procédure : Dans Outlook Web &rarr; <strong>Paramètres (⚙️)</strong> &rarr; <strong>Calendrier</strong> &rarr; <strong>Calendriers partagés</strong> &rarr; <em>Publier un calendrier</em> &rarr; Copier le lien <strong>ICS</strong>.</small>
+                  </div>
+                </div>
+
+                <div class="setting-group">
+                  <label for="calendarExcludedTermsInput">Termes / Blocs exclus (séparés par des virgules)</label>
+                  <div class="input-with-desc">
+                    <input type="text" id="calendarExcludedTermsInput" placeholder="NOTO2A, FOCUS, PERSO..." value="NOTO2A" />
+                    <small>Les réunions contenant ces mots-clés seront ignorées de l'autocomplétion $ (ex: blocs de travail <code>NOTO2A</code>).</small>
+                  </div>
+                </div>
+
+                <div class="setting-group calendar-test-row">
+                  <button id="testCalendarBtn" class="btn-subtle" type="button">🔄 Tester le flux calendrier</button>
+                  <span id="testCalendarStatus" class="calendar-status-text"></span>
+                </div>
+              </div>
+
+              <!-- SECTION 4: AGENT I.A. & SKILLS -->
+              <div id="settingsSectionAi" class="settings-section" data-section="ai">
+                <div id="aiIntegrationDisabledHint" class="settings-empty-notice hidden">
+                  <div class="notice-icon">💎</div>
+                  <div class="notice-body">
+                    <h5>Intégration Obsidian désactivée</h5>
+                    <p>Active l'intégration Obsidian dans <strong>Stockage & Obsidian</strong> pour générer et copier tes skills I.A. personnalisés.</p>
+                    <button type="button" id="goToStorageSettingsBtn" class="btn-subtle">Configurer Obsidian</button>
+                  </div>
+                </div>
+
+                <div id="aiIntegrationSection" class="ai-integration-section hidden">
+                  <div class="ai-section-header">
+                    <div class="ai-section-title">
+                      <span class="ai-sparkle-icon">🤖</span>
+                      <h4>Intégration avec votre agent I.A.</h4>
+                    </div>
+                    <p class="ai-section-desc">
+                      Copiez ces instructions pour doter votre agent d'intelligence locale (Claude Code, Antigravity, Cursor, ChatGPT, etc.) des compétences pour interroger et ranger votre Second Brain.
+                    </p>
+                  </div>
+
+                  <!-- Skill 1 : Consultation des notes -->
+                  <div class="ai-skill-card">
+                    <div class="ai-skill-header">
+                      <div class="ai-skill-title-block">
+                        <span class="ai-skill-badge">Cockpit & Recherche</span>
+                        <h5>Skill de consultation des notes</h5>
+                        <p class="ai-skill-subtitle">Sert à interroger vos notes pour avoir un plan de journée, préparer vos réunions et retrouver des arbitrages passés.</p>
+                      </div>
+                      <div class="ai-skill-actions">
+                        <div class="skill-tab-switch">
+                          <button type="button" class="skill-tab-btn active" data-skill="consult" data-tab="skill">SKILL.md</button>
+                          <button type="button" class="skill-tab-btn" data-skill="consult" data-tab="prompt">Prompt universel</button>
+                        </div>
+                        <button type="button" id="copyConsultSkillBtn" class="btn-copy-skill" title="Copier dans le presse-papier">
+                          <span class="copy-icon">📋</span> <span class="copy-text">Copier</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="ai-skill-preview-wrap">
+                      <pre><code id="consultSkillPreview" class="ai-skill-code"></code></pre>
+                    </div>
+                  </div>
+
+                  <!-- Skill 2 : Review journalière des notes -->
+                  <div class="ai-skill-card">
+                    <div class="ai-skill-header">
+                      <div class="ai-skill-title-block">
+                        <span class="ai-skill-badge review">Triage & Archivage</span>
+                        <h5>Skill de review journalière des notes</h5>
+                        <p class="ai-skill-subtitle">Sert à trier votre sas quotidien, enrichir vos dossiers projets, valider vos todos et archiver les notes traitées.</p>
+                      </div>
+                      <div class="ai-skill-actions">
+                        <div class="skill-tab-switch">
+                          <button type="button" class="skill-tab-btn active" data-skill="review" data-tab="skill">SKILL.md</button>
+                          <button type="button" class="skill-tab-btn" data-skill="review" data-tab="prompt">Prompt universel</button>
+                        </div>
+                        <button type="button" id="copyReviewSkillBtn" class="btn-copy-skill" title="Copier dans le presse-papier">
+                          <span class="copy-icon">📋</span> <span class="copy-text">Copier</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="ai-skill-preview-wrap">
+                      <pre><code id="reviewSkillPreview" class="ai-skill-code"></code></pre>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SECTION 5: MISES À JOUR -->
+              <div id="settingsSectionUpdates" class="settings-section" data-section="updates">
+                <div class="setting-updates-section">
+                  <div class="setting-checkbox-row">
+                    <label>
+                      <input type="checkbox" id="autoCheckUpdatesCheckbox" />
+                      Vérifier automatiquement les mises à jour (quotidien)
+                    </label>
+                  </div>
+                  <div class="update-check-row">
+                    <button type="button" id="manualCheckUpdateBtn" class="btn-subtle">
+                      <span>🔄 Vérifier maintenant</span>
+                    </button>
+                    <span id="updateCheckStatus" class="update-status-text">Version actuelle : <strong id="currentAppVersionLabel">v1.0.0</strong></span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- SECTION : Mises à jour -->
-            <div class="setting-updates-section">
-              <hr class="setting-divider" />
-              <div class="setting-group-title">
-                <h4>🔄 Mises à jour & Version</h4>
-              </div>
-              <div class="setting-checkbox-row">
-                <label>
-                  <input type="checkbox" id="autoCheckUpdatesCheckbox" />
-                  Vérifier automatiquement les mises à jour (quotidien)
-                </label>
-              </div>
-              <div class="update-check-row">
-                <button type="button" id="manualCheckUpdateBtn" class="btn-subtle">
-                  <span>🔄 Vérifier maintenant</span>
-                </button>
-                <span id="updateCheckStatus" class="update-status-text">Version actuelle : <strong id="currentAppVersionLabel">v1.0.0</strong></span>
-              </div>
+            <div class="settings-footer">
+              <button id="cancelSettingsBtn" class="btn-subtle" type="button">Annuler</button>
+              <button id="saveSettingsBtn" class="btn-primary" type="button">Enregistrer</button>
             </div>
-          </div>
-          <div class="modal-footer">
-            <button id="saveSettingsBtn" class="btn-primary">Enregistrer</button>
           </div>
         </div>
       </div>

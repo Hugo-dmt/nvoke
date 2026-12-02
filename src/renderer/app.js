@@ -93,6 +93,11 @@ const backToWriteBtn = document.getElementById('backToWriteBtn');
 // Settings DOM
 const settingsModal = document.getElementById('settingsModal');
 const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+const settingsSectionTitle = document.getElementById('settingsSectionTitle');
+const settingsSectionDesc = document.getElementById('settingsSectionDesc');
+const aiIntegrationDisabledHint = document.getElementById('aiIntegrationDisabledHint');
+const goToStorageSettingsBtn = document.getElementById('goToStorageSettingsBtn');
 const shortcutInput = document.getElementById('shortcutInput');
 const notesDirInput = document.getElementById('notesDirInput');
 const browseNotesDirBtn = document.getElementById('browseNotesDirBtn');
@@ -1686,6 +1691,9 @@ function initTodoInteractiveHandlers() {
 // View Navigation (Ctrl+Tab)
 // ----------------------------------------------------
 function switchView(viewName) {
+  if (settingsModal && !settingsModal.classList.contains('hidden')) {
+    closeSettings();
+  }
   currentView = viewName;
   if (viewName === 'editor') {
     viewEditor.classList.add('active');
@@ -2910,6 +2918,42 @@ function updateAISkillsPreviews() {
   }
 }
 
+const SETTINGS_SECTION_META = {
+  general: {
+    title: 'Général & Fenêtre',
+    desc: "Raccourci d'invocation et comportement de la fenêtre."
+  },
+  storage: {
+    title: 'Stockage & Obsidian',
+    desc: 'Dossier local des notes (.md) et connexion à votre coffre Obsidian.'
+  },
+  calendar: {
+    title: 'Calendrier Outlook',
+    desc: 'Synchronisation de vos réunions (.ics) pour les mentions $.'
+  },
+  ai: {
+    title: 'Agent I.A. & Skills',
+    desc: 'Instructions prêtes à copier pour Claude Code, Antigravity ou Cursor.'
+  },
+  updates: {
+    title: 'Mises à jour',
+    desc: 'Vérification automatique et version actuelle de Nvoke.'
+  }
+};
+
+function switchSettingsSection(sectionName) {
+  const meta = SETTINGS_SECTION_META[sectionName] || SETTINGS_SECTION_META.general;
+  if (settingsSectionTitle) settingsSectionTitle.textContent = meta.title;
+  if (settingsSectionDesc) settingsSectionDesc.textContent = meta.desc;
+
+  document.querySelectorAll('.settings-nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.section === sectionName);
+  });
+  document.querySelectorAll('.settings-section').forEach(sec => {
+    sec.classList.toggle('active', sec.dataset.section === sectionName);
+  });
+}
+
 async function openSettings() {
   appConfig = await window.api.getConfig();
   shortcutInput.value = appConfig.shortcut || 'CommandOrControl+Alt+N';
@@ -2936,6 +2980,9 @@ async function openSettings() {
     normalStorageContainer.classList.toggle('hidden', isObsidian);
     obsidianStorageContainer.classList.toggle('hidden', !isObsidian);
     aiIntegrationSection.classList.toggle('hidden', !isObsidian);
+  }
+  if (aiIntegrationDisabledHint) {
+    aiIntegrationDisabledHint.classList.toggle('hidden', isObsidian);
   }
 
   if (calendarIcsUrlInput) {
@@ -2965,11 +3012,14 @@ async function openSettings() {
   }
 
   updateAISkillsPreviews();
+  switchSettingsSection('general');
   settingsModal.classList.remove('hidden');
+  if (settingsBtn) settingsBtn.classList.add('active');
 }
 
 function closeSettings() {
   settingsModal.classList.add('hidden');
+  if (settingsBtn) settingsBtn.classList.remove('active');
 }
 
 // Update Notification Helper
@@ -3788,7 +3838,13 @@ if (headerOpenFolderBtn) {
     window.api.openNotesFolder();
   });
 }
-settingsBtn.addEventListener('click', () => openSettings());
+settingsBtn.addEventListener('click', () => {
+  if (!settingsModal.classList.contains('hidden')) {
+    closeSettings();
+  } else {
+    openSettings();
+  }
+});
 hideBtn.addEventListener('click', async () => {
   await triggerSaveNow();
   await createNewNote();
@@ -3876,6 +3932,19 @@ if (clearTodosSearchBtn) {
 
 // Settings Events
 closeSettingsBtn.addEventListener('click', () => closeSettings());
+if (cancelSettingsBtn) {
+  cancelSettingsBtn.addEventListener('click', () => closeSettings());
+}
+document.querySelectorAll('.settings-nav-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.section) {
+      switchSettingsSection(btn.dataset.section);
+    }
+  });
+});
+if (goToStorageSettingsBtn) {
+  goToStorageSettingsBtn.addEventListener('click', () => switchSettingsSection('storage'));
+}
 saveSettingsBtn.addEventListener('click', () => saveSettings());
 browseNotesDirBtn.addEventListener('click', async () => {
   const selected = await window.api.selectNotesFolder();
@@ -3897,6 +3966,7 @@ if (obsidianIntegrationCheckbox) {
     if (normalStorageContainer) normalStorageContainer.classList.toggle('hidden', isObsidian);
     if (obsidianStorageContainer) obsidianStorageContainer.classList.toggle('hidden', !isObsidian);
     if (aiIntegrationSection) aiIntegrationSection.classList.toggle('hidden', !isObsidian);
+    if (aiIntegrationDisabledHint) aiIntegrationDisabledHint.classList.toggle('hidden', isObsidian);
     updateAISkillsPreviews();
   });
 }
