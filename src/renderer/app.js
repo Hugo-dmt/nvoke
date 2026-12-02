@@ -925,7 +925,7 @@ function insertTextAtCaretAndMove(textToInsert, moveCursorBackwardChars = 0) {
 const SLASH_COMMANDS = [
   { id: '/todo', label: '/todo', desc: 'Case à cocher interactive', icon: '☑️', insert: "\n- [ ] ", backChars: 0 },
   { id: '/quote', label: '/quote', desc: 'Citation / Bloc de texte', icon: '❝', insert: "\n> ", backChars: 0 },
-  { id: '/agent', label: '/agent', desc: 'Instruction ou question pour votre agent I.A.', icon: '🤖', insert: "\n@agent ", backChars: 0 }
+  { id: '/agent', label: '/agent', desc: 'Instruction ou question pour ton agent I.A.', icon: '🤖', insert: "\n@agent ", backChars: 0 }
 ];
 
 let slashMenuIndex = 0;
@@ -2818,7 +2818,7 @@ description: Expert de consultation du Second Brain (Obsidian ou tout éditeur M
 
 # 🧭 Skill : Consultation du Second Brain & Préparation de Réunions
 
-Ce skill est le **cockpit avant-réunion** et le **moteur de recherche intelligent** de votre Second Brain (\`${vault}\`).
+Ce skill est le **cockpit avant-réunion** et le **moteur de recherche intelligent** de ton Second Brain (\`${vault}\`).
 Il analyse les notes à la volée créées dans Nvoke (\`${nvoke}\`), les dossiers sujets/projets dans \`${projects}/\`, et les archives dans \`${archives}/\`.
 
 ---
@@ -2979,7 +2979,7 @@ const SETTINGS_SECTION_META = {
   },
   calendar: {
     title: 'Calendrier Outlook',
-    desc: 'Synchronisation de vos réunions (.ics) pour les mentions $.'
+    desc: 'Synchronisation de tes réunions (.ics) pour les mentions $.'
   },
   updates: {
     title: 'Mises à jour',
@@ -4213,7 +4213,7 @@ if (manualCheckUpdateBtn) {
         updateCheckStatus.className = 'update-status-text error';
       } else {
         const curVer = res && res.currentVersion ? ` (v${res.currentVersion})` : '';
-        updateCheckStatus.textContent = `Vous êtes à jour${curVer} 👍`;
+        updateCheckStatus.textContent = `Tu es à jour${curVer} 👍`;
         updateCheckStatus.className = 'update-status-text success';
       }
     } catch (err) {
