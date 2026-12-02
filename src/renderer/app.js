@@ -97,7 +97,6 @@ const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
 const settingsSectionTitle = document.getElementById('settingsSectionTitle');
 const settingsSectionDesc = document.getElementById('settingsSectionDesc');
 const aiIntegrationDisabledHint = document.getElementById('aiIntegrationDisabledHint');
-const goToStorageSettingsBtn = document.getElementById('goToStorageSettingsBtn');
 const shortcutInput = document.getElementById('shortcutInput');
 const notesDirInput = document.getElementById('notesDirInput');
 const browseNotesDirBtn = document.getElementById('browseNotesDirBtn');
@@ -739,6 +738,22 @@ function parseNoteMarkdownLines(text, { forBackdrop = false } = {}) {
       continue;
     }
 
+    // Agent instruction: @agent text
+    const agentMatch = line.match(/^(\s*)(@agent\b)(\s*)(.*)$/i);
+    if (agentMatch) {
+      const prefixText = escapeHtml(agentMatch[1] + agentMatch[2] + agentMatch[3]);
+      const cls = 'md-agent-line';
+      const inner = `<span class="md-agent-prefix">${prefixText}</span><span class="md-agent-text">${formatInlineElements(agentMatch[4])}</span>`;
+      result.push({
+        lineIndex: i,
+        raw: line,
+        html: inner,
+        className: cls,
+        backdropHtml: `<div class="${cls}">${inner}</div>`
+      });
+      continue;
+    }
+
     // Blockquote: > text
     const quoteMatch = line.match(/^(\s*)(>+)(\s*)(.*)$/);
     if (quoteMatch) {
@@ -873,14 +888,9 @@ function insertTextAtCaretAndMove(textToInsert, moveCursorBackwardChars = 0) {
 // Slash Commands Autocomplete Menu
 // ----------------------------------------------------
 const SLASH_COMMANDS = [
-  { id: '/code', label: '/code', desc: 'Bloc de code syntaxique', icon: '</>', insert: "\n```\n\n```\n", backChars: 5 },
   { id: '/todo', label: '/todo', desc: 'Case à cocher interactive', icon: '☑️', insert: "\n- [ ] ", backChars: 0 },
   { id: '/quote', label: '/quote', desc: 'Citation / Bloc de texte', icon: '❝', insert: "\n> ", backChars: 0 },
-  { id: '/h1', label: '/h1', desc: 'Grand titre H1', icon: 'H1', insert: "\n# ", backChars: 0 },
-  { id: '/h2', label: '/h2', desc: 'Sous-titre H2', icon: 'H2', insert: "\n## ", backChars: 0 },
-  { id: '/h3', label: '/h3', desc: 'Sous-titre H3', icon: 'H3', insert: "\n### ", backChars: 0 },
-  { id: '/h4', label: '/h4', desc: 'Sous-titre fin H4', icon: 'H4', insert: "\n#### ", backChars: 0 },
-  { id: '/bullet', label: '/bullet', desc: 'Liste à puces', icon: '•', insert: "\n- ", backChars: 0 }
+  { id: '/agent', label: '/agent', desc: 'Instruction ou question pour votre agent I.A.', icon: '🤖', insert: "\n@agent ", backChars: 0 }
 ];
 
 let slashMenuIndex = 0;
@@ -2856,12 +2866,16 @@ Ce skill régit le rituel de review quotidienne, de synchronisation et de consol
 3. **RÈGLE DU JOURNAL CONTINU POUR LES RÉUNIONS RÉCURRENTES** :
    Chaque réunion récurrente possède une note longue continue dans \`${projects}/\` ou \`Reunions/\`. À chaque review, le contenu de la note Nvoke est injecté sous l'en-tête de date normé : \`## YYMMDD - Ordre du jour & Relevé de décisions\`.
 
+4. **TRAITEMENT PRIORITAIRE DES COMMANDES \`@agent\`** :
+   Toute ligne commençant par \`@agent\` (insérée via \`/agent\` dans Nvoke) constitue une instruction directe ou une question adressée à l'agent. Lors du run de review, l'agent **doit obligatoirement s'arrêter dessus**, exécuter la demande ou engager la discussion en chat avant d'archiver la note.
+
 ---
 
 ## 🔄 Le Workflow de Review en 5 Étapes
 
 1. **Scan du sas \`${nvoke}/\`** :
    - Lister toutes les notes \`.md\` présentes.
+   - Repérer en priorité les lignes \`@agent\` (instructions directes pour l'agent).
    - Identifier les tâches ouvertes (\`- [ ]\`) et terminées (\`- [x]\`).
 
 2. **Consolidation dans le Second Brain (\`${projects}/\`)** :
@@ -2897,12 +2911,13 @@ Ce skill régit le rituel de review quotidienne, de synchronisation et de consol
 
 ## Protocole de review pas à pas lorsque je lance une session :
 1. **Scan du sas Nvoke** : Lis l'ensemble des notes présentes dans \`${nvoke}\`.
-2. **Consolidation dans les projets** : Injecte les informations pertinentes, comptes-rendus de réunion et décisions dans les notes de suivi sous \`${projects}/\`.
-3. **Rapprochement des todos** : Liste les tâches ouvertes (\`- [ ]\`) et valide (\`- [x]\`) celles indiquées comme réalisées (\`#done\`).
-4. **Archivage propre** : Pour chaque note dont le contenu a été dispatché et dont les todos sont résolus :
+2. **Traitement des commandes \`@agent\`** : Si une note contient une ligne commençant par \`@agent\`, arrête-toi dessus en priorité pour exécuter l'instruction demandée ou me répondre en chat avant d'archiver la note.
+3. **Consolidation dans les projets** : Injecte les informations pertinentes, comptes-rendus de réunion et décisions dans les notes de suivi sous \`${projects}/\`.
+4. **Rapprochement des todos** : Liste les tâches ouvertes (\`- [ ]\`) et valide (\`- [x]\`) celles indiquées comme réalisées (\`#done\`).
+5. **Archivage propre** : Pour chaque note dont le contenu a été dispatché et dont les todos sont résolus :
    - Fusionne son contenu dans l'archive du jour : \`${archives}/YYMMDD_nvoke.md\`.
    - Supprime la note du sas \`${nvoke}/\` pour le laisser vide et prêt pour la suite.
-5. **Restitution** : Présente-moi un résumé clair de ce qui a été classé, archivé et de mes priorités restantes.`;
+6. **Restitution** : Présente-moi un résumé clair de ce qui a été classé, archivé et de mes priorités restantes.`;
 }
 
 function updateAISkillsPreviews() {
@@ -2924,16 +2939,12 @@ const SETTINGS_SECTION_META = {
     desc: "Raccourci d'invocation et comportement de la fenêtre."
   },
   storage: {
-    title: 'Stockage & Obsidian',
-    desc: 'Dossier local des notes (.md) et connexion à votre coffre Obsidian.'
+    title: 'Stockage, Obsidian & I.A.',
+    desc: 'Dossier des notes (.md), coffre Obsidian et génération des skills I.A.'
   },
   calendar: {
     title: 'Calendrier Outlook',
     desc: 'Synchronisation de vos réunions (.ics) pour les mentions $.'
-  },
-  ai: {
-    title: 'Agent I.A. & Skills',
-    desc: 'Instructions prêtes à copier pour Claude Code, Antigravity ou Cursor.'
   },
   updates: {
     title: 'Mises à jour',
@@ -3680,12 +3691,12 @@ editor.addEventListener('keydown', (e) => {
     }
   }
 
-  // 6. Space or Enter -> Detection des slash commands (/code, /todo)
+  // 6. Space or Enter -> Detection des slash commands (/todo, /quote, /agent)
   if (e.key === ' ' || e.key === 'Enter') {
     const val = editor.value;
     const caret = editor.selectionStart;
     const textBeforeCaret = val.slice(0, caret);
-    const match = textBeforeCaret.match(/(\/(?:code|todo|h1|h2|h3|h4|bullet|quote))$/i);
+    const match = textBeforeCaret.match(/(\/(?:todo|quote|agent))$/i);
     if (match) {
       e.preventDefault();
       const cmd = match[1].toLowerCase();
@@ -3942,9 +3953,6 @@ document.querySelectorAll('.settings-nav-item').forEach(btn => {
     }
   });
 });
-if (goToStorageSettingsBtn) {
-  goToStorageSettingsBtn.addEventListener('click', () => switchSettingsSection('storage'));
-}
 saveSettingsBtn.addEventListener('click', () => saveSettings());
 browseNotesDirBtn.addEventListener('click', async () => {
   const selected = await window.api.selectNotesFolder();

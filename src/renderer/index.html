@@ -254,16 +254,12 @@
                 <span class="settings-nav-label">Général & Fenêtre</span>
               </button>
               <button type="button" class="settings-nav-item" data-section="storage">
-                <span class="settings-nav-icon">📁</span>
-                <span class="settings-nav-label">Stockage & Obsidian</span>
+                <span class="settings-nav-icon">💎</span>
+                <span class="settings-nav-label">Stockage, Obsidian & I.A.</span>
               </button>
               <button type="button" class="settings-nav-item" data-section="calendar">
                 <span class="settings-nav-icon">📅</span>
                 <span class="settings-nav-label">Calendrier Outlook</span>
-              </button>
-              <button type="button" class="settings-nav-item" data-section="ai">
-                <span class="settings-nav-icon">🤖</span>
-                <span class="settings-nav-label">Agent I.A. & Skills</span>
               </button>
               <button type="button" class="settings-nav-item" data-section="updates">
                 <span class="settings-nav-icon">🔄</span>
@@ -285,6 +281,13 @@
             <div class="settings-content-scroll">
               <!-- SECTION 1: GÉNÉRAL & FENÊTRE -->
               <div id="settingsSectionGeneral" class="settings-section active" data-section="general">
+                <div class="setting-context-box">
+                  <span class="context-box-icon">⚡</span>
+                  <div class="context-box-text">
+                    <strong>Invocation instantanée</strong> : Nvoke reste discret en arrière-plan et s'ouvre par-dessus tes fenêtres dès que tu appuies sur ton raccourci global.
+                  </div>
+                </div>
+
                 <div class="setting-group">
                   <label for="shortcutInput">Raccourci Global d'invocation</label>
                   <div class="input-with-desc">
@@ -298,18 +301,27 @@
                     <input type="checkbox" id="alwaysOnTopCheckbox" />
                     Toujours au premier plan quand la fenêtre est affichée
                   </label>
+                  <small class="setting-hint">Pratique pour prendre des notes en regardant un appel Teams/Meet ou un document sans que Nvoke passe derrière.</small>
                 </div>
 
                 <div class="setting-group checkbox-row">
                   <label>
                     <input type="checkbox" id="hideOnBlurCheckbox" />
-                    Masquer automatiquement la fenêtre lors de la perte de focus
+                    Masquer automatiquement lors de la perte de focus
                   </label>
+                  <small class="setting-hint">Dès que tu cliques ailleurs, Nvoke sauvegarde et se masque. Utilise le cadenas (<code>Alt+L</code>) en haut pour le verrouiller ponctuellement.</small>
                 </div>
               </div>
 
-              <!-- SECTION 2: STOCKAGE & OBSIDIAN -->
+              <!-- SECTION 2: STOCKAGE, OBSIDIAN & I.A. -->
               <div id="settingsSectionStorage" class="settings-section" data-section="storage">
+                <div class="setting-context-box">
+                  <span class="context-box-icon">🧠</span>
+                  <div class="context-box-text">
+                    <strong>Mode Standard ou Second Brain</strong> : Tes notes sont toujours enregistrées en pur Markdown (<code>.md</code>). En activant Obsidian, Nvoke écrit dans un sas dédié (<code>[Vault]/nvoke</code>) prêt à être trié et archivé par ton agent I.A.
+                  </div>
+                </div>
+
                 <div class="setting-group checkbox-row obsidian-toggle-row">
                   <label>
                     <input type="checkbox" id="obsidianIntegrationCheckbox" />
@@ -358,43 +370,18 @@
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- SECTION 3: CALENDRIER OUTLOOK -->
-              <div id="settingsSectionCalendar" class="settings-section" data-section="calendar">
-                <div class="setting-group">
-                  <label for="calendarIcsUrlInput">📅 Lier mon calendrier Outlook (Flux .ics)</label>
-                  <div class="input-with-desc">
-                    <input type="text" id="calendarIcsUrlInput" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" />
-                    <small>Procédure : Dans Outlook Web &rarr; <strong>Paramètres (⚙️)</strong> &rarr; <strong>Calendrier</strong> &rarr; <strong>Calendriers partagés</strong> &rarr; <em>Publier un calendrier</em> &rarr; Copier le lien <strong>ICS</strong>.</small>
-                  </div>
-                </div>
+                <hr class="setting-divider" />
 
-                <div class="setting-group">
-                  <label for="calendarExcludedTermsInput">Termes / Blocs exclus (séparés par des virgules)</label>
-                  <div class="input-with-desc">
-                    <input type="text" id="calendarExcludedTermsInput" placeholder="NOTO2A, FOCUS, PERSO..." value="NOTO2A" />
-                    <small>Les réunions contenant ces mots-clés seront ignorées de l'autocomplétion $ (ex: blocs de travail <code>NOTO2A</code>).</small>
-                  </div>
-                </div>
-
-                <div class="setting-group calendar-test-row">
-                  <button id="testCalendarBtn" class="btn-subtle" type="button">🔄 Tester le flux calendrier</button>
-                  <span id="testCalendarStatus" class="calendar-status-text"></span>
-                </div>
-              </div>
-
-              <!-- SECTION 4: AGENT I.A. & SKILLS -->
-              <div id="settingsSectionAi" class="settings-section" data-section="ai">
                 <div id="aiIntegrationDisabledHint" class="settings-empty-notice hidden">
-                  <div class="notice-icon">💎</div>
+                  <div class="notice-icon">🤖</div>
                   <div class="notice-body">
-                    <h5>Intégration Obsidian désactivée</h5>
-                    <p>Active l'intégration Obsidian dans <strong>Stockage & Obsidian</strong> pour générer et copier tes skills I.A. personnalisés.</p>
-                    <button type="button" id="goToStorageSettingsBtn" class="btn-subtle">Configurer Obsidian</button>
+                    <h5>Skills & Prompts I.A. (Obsidian requis)</h5>
+                    <p>Active l'option <strong>Intégration Obsidian</strong> ci-dessus pour générer automatiquement tes fichiers <code>SKILL.md</code> et prompts universels (consultation, review quotidienne et commandes <code>@agent</code>).</p>
                   </div>
                 </div>
 
+                <!-- SECTION : Intégration Agent I.A. (visible when Obsidian is checked) -->
                 <div id="aiIntegrationSection" class="ai-integration-section hidden">
                   <div class="ai-section-header">
                     <div class="ai-section-title">
@@ -402,7 +389,7 @@
                       <h4>Intégration avec votre agent I.A.</h4>
                     </div>
                     <p class="ai-section-desc">
-                      Copiez ces instructions pour doter votre agent d'intelligence locale (Claude Code, Antigravity, Cursor, ChatGPT, etc.) des compétences pour interroger et ranger votre Second Brain.
+                      Copiez ces instructions pour doter votre agent d'intelligence locale (Claude Code, Antigravity, Cursor, ChatGPT, etc.) des compétences pour interroger et ranger votre Second Brain (y compris vos instructions <code>/agent</code>).
                     </p>
                   </div>
 
@@ -435,7 +422,7 @@
                       <div class="ai-skill-title-block">
                         <span class="ai-skill-badge review">Triage & Archivage</span>
                         <h5>Skill de review journalière des notes</h5>
-                        <p class="ai-skill-subtitle">Sert à trier votre sas quotidien, enrichir vos dossiers projets, valider vos todos et archiver les notes traitées.</p>
+                        <p class="ai-skill-subtitle">Sert à trier votre sas quotidien, traiter vos commandes <code>@agent</code>, enrichir vos projets, valider vos todos et archiver.</p>
                       </div>
                       <div class="ai-skill-actions">
                         <div class="skill-tab-switch">
@@ -454,8 +441,46 @@
                 </div>
               </div>
 
-              <!-- SECTION 5: MISES À JOUR -->
+              <!-- SECTION 3: CALENDRIER OUTLOOK -->
+              <div id="settingsSectionCalendar" class="settings-section" data-section="calendar">
+                <div class="setting-context-box">
+                  <span class="context-box-icon">📅</span>
+                  <div class="context-box-text">
+                    <strong>Autocomplétion des réunions (<code>$</code>)</strong> : Tape <code>$</code> dans le titre ou le corps d'une note pour lier automatiquement ta note à une réunion Outlook du jour. Ton agent saura ainsi dans quelle note longue classer le compte-rendu.
+                  </div>
+                </div>
+
+                <div class="setting-group">
+                  <label for="calendarIcsUrlInput">Lien du calendrier Outlook (Flux .ics)</label>
+                  <div class="input-with-desc">
+                    <input type="text" id="calendarIcsUrlInput" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" />
+                    <small>Procédure : Dans Outlook Web &rarr; <strong>Paramètres (⚙️)</strong> &rarr; <strong>Calendrier</strong> &rarr; <strong>Calendriers partagés</strong> &rarr; <em>Publier un calendrier</em> &rarr; Copier le lien <strong>ICS</strong>.</small>
+                  </div>
+                </div>
+
+                <div class="setting-group">
+                  <label for="calendarExcludedTermsInput">Termes / Blocs exclus (séparés par des virgules)</label>
+                  <div class="input-with-desc">
+                    <input type="text" id="calendarExcludedTermsInput" placeholder="NOTO2A, FOCUS, PERSO..." value="NOTO2A" />
+                    <small>Les créneaux contenant ces mots-clés (ex: blocs de concentration <code>NOTO2A</code>) seront filtrés de la liste <code>$</code>.</small>
+                  </div>
+                </div>
+
+                <div class="setting-group calendar-test-row">
+                  <button id="testCalendarBtn" class="btn-subtle" type="button">🔄 Tester le flux calendrier</button>
+                  <span id="testCalendarStatus" class="calendar-status-text"></span>
+                </div>
+              </div>
+
+              <!-- SECTION 4: MISES À JOUR -->
               <div id="settingsSectionUpdates" class="settings-section" data-section="updates">
+                <div class="setting-context-box">
+                  <span class="context-box-icon">🚀</span>
+                  <div class="context-box-text">
+                    <strong>Mises à jour GitHub</strong> : Nvoke peut vérifier une fois par jour si une nouvelle release est disponible sur GitHub et t'afficher une bannière discrète pour la télécharger.
+                  </div>
+                </div>
+
                 <div class="setting-updates-section">
                   <div class="setting-checkbox-row">
                     <label>
