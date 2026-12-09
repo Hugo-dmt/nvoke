@@ -375,8 +375,8 @@
                     <div class="ai-setup-choice-grid">
                       <button type="button" id="createAiFoldersBtn" class="ai-choice-card primary">
                         <span class="choice-icon">✨</span>
-                        <span class="choice-title">Créer les dossiers</span>
-                        <span class="choice-desc">Crée <code>nvoke_topics</code> (notes générées par la review) et <code>nvoke_archive</code> (archives après traitement).</span>
+                        <span class="choice-title">Créer les dossiers standards</span>
+                        <span class="choice-desc">Crée <code>nvoke</code>, <code>topics</code>, <code>meetings</code>, <code>context</code>, <code>artefacts</code> et <code>archive</code>.</span>
                       </button>
                       <button type="button" id="chooseAiFoldersBtn" class="ai-choice-card">
                         <span class="choice-icon">📂</span>
@@ -388,14 +388,29 @@
 
                   <div id="aiFoldersGrid" class="setting-group obsidian-folders-grid">
                     <div class="folder-col">
-                      <label for="obsidianProjectsInput">Dossier Sujets / Projets (notes générées)</label>
-                      <input type="text" id="obsidianProjectsInput" placeholder="nvoke_topics" value="nvoke_topics" />
-                      <small>Dossier où l'agent range les sujets et notes continues.</small>
+                      <label for="obsidianProjectsInput">Dossier Sujets / Projets</label>
+                      <input type="text" id="obsidianProjectsInput" placeholder="topics" value="topics" />
+                      <small>Fiches durables et suivis de chantiers.</small>
+                    </div>
+                    <div class="folder-col">
+                      <label for="obsidianMeetingsInput">Dossier Réunions</label>
+                      <input type="text" id="obsidianMeetingsInput" placeholder="meetings" value="meetings" />
+                      <small>Journaux continus liés aux tags <code>$Reunion</code>.</small>
+                    </div>
+                    <div class="folder-col">
+                      <label for="obsidianContextInput">Dossier Contexte (profile, people, glossary)</label>
+                      <input type="text" id="obsidianContextInput" placeholder="context" value="context" />
+                      <small>Base de référence lue par ton I.A. (zéro hallucination).</small>
+                    </div>
+                    <div class="folder-col">
+                      <label for="obsidianArtifactsInput">Dossier Artefacts (dashboards & livrables)</label>
+                      <input type="text" id="obsidianArtifactsInput" placeholder="artefacts" value="artefacts" />
+                      <small>Dashboard journalier (<code>daily_dashboard.html</code>) et livrables générés.</small>
                     </div>
                     <div class="folder-col">
                       <label for="obsidianArchivesInput">Dossier d'archivage après traitement</label>
-                      <input type="text" id="obsidianArchivesInput" placeholder="nvoke_archive" value="nvoke_archive" />
-                      <small>Dossier où l'agent fusionne tes notes quotidiennes traitées.</small>
+                      <input type="text" id="obsidianArchivesInput" placeholder="archive" value="archive" />
+                      <small>Notes inbox traitées et fusionnées par date.</small>
                     </div>
                   </div>
                 </div>
@@ -420,6 +435,56 @@
                     <p class="ai-section-desc">
                       Copie ces instructions pour doter ton agent d'intelligence locale (Claude Code, Antigravity, Cursor, ChatGPT, etc.) des compétences pour interroger et ranger ton Second Brain (y compris tes instructions <code>/agent</code>).
                     </p>
+                  </div>
+
+                  <!-- MCP Server : Connexion 1-clic -->
+                  <div class="ai-skill-card mcp-card">
+                    <div class="ai-skill-header">
+                      <div class="ai-skill-title-block">
+                        <span class="ai-skill-badge mcp">⚡ Recommandé · MCP</span>
+                        <h5>Serveur MCP Nvoke (Connexion en 1 clic)</h5>
+                        <p class="ai-skill-subtitle">Connecte Nvoke directement à ton client I.A. : initialise automatiquement tes 5 dossiers et expose tes notes, ton contexte et ton agenda sans copier-coller.</p>
+                      </div>
+                      <div class="ai-skill-actions">
+                        <button type="button" id="openAiGuideBtn" class="btn-copy-skill" title="Ouvrir le guide complet I.A. & Workflow Nvoke">
+                          <span class="copy-icon">📖</span> <span class="copy-text">Guide I.A.</span>
+                        </button>
+                        <button type="button" id="openMcpbBundleBtn" class="btn-copy-skill" title="Ouvrir le fichier nvoke.mcpb pour Claude Desktop Teams">
+                          <span class="copy-icon">📦</span> <span class="copy-text">Claude Teams (.mcpb)</span>
+                        </button>
+                        <button type="button" id="copyMcpSnippetBtn" class="btn-copy-skill" title="Copier la config JSON MCP">
+                          <span class="copy-icon">📋</span> <span class="copy-text">Copier JSON</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="mcpClientsList" class="mcp-clients-grid"></div>
+                    <div id="mcpStatusMessage" class="mcp-status-message hidden"></div>
+
+                    <div class="mcp-setup-prompt-box">
+                      <div class="mcp-setup-prompt-header">
+                        <div class="mcp-setup-prompt-text">
+                          <strong>🚀 Étape suivante : initialise ton I.A. (« Config Nvoke »)</strong>
+                          <span>Colle ce prompt dans ton client I.A. après connexion : elle vérifie le MCP, te pose quelques questions (rôle, outils Asana/Outlook, préférences) et remplit ton fichier <code>context/profile.md</code> automatiquement.</span>
+                        </div>
+                        <button type="button" id="copyMcpSetupPromptBtn" class="btn-copy-skill" title="Copier le prompt Config Nvoke">
+                          <span class="copy-icon">🚀</span> <span class="copy-text">Copier « Config Nvoke »</span>
+                        </button>
+                      </div>
+                      <details class="mcp-snippet-details">
+                        <summary>Voir le prompt « Config Nvoke »</summary>
+                        <div class="ai-skill-preview-wrap">
+                          <pre><code id="mcpSetupPromptPreview" class="ai-skill-code"></code></pre>
+                        </div>
+                      </details>
+                    </div>
+
+                    <details class="mcp-snippet-details">
+                      <summary>Voir la configuration JSON (pour tout autre client MCP)</summary>
+                      <div class="ai-skill-preview-wrap">
+                        <pre><code id="mcpSnippetPreview" class="ai-skill-code"></code></pre>
+                      </div>
+                    </details>
                   </div>
 
                   <!-- Skill 1 : Consultation des notes -->

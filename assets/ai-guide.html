@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nvoke — Guide I.A. &amp; Workflow Second Brain</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1120;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.14);
+      --orange: #ff6422;
+      --orange-soft: rgba(255, 100, 34, 0.14);
+      --indigo: #818cf8;
+      --indigo-soft: rgba(129, 140, 248, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 36px 20px 64px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--teal-soft);
+      color: var(--teal);
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .subtitle { color: var(--muted); font-size: 15px; }
+    h2 {
+      font-size: 19px;
+      font-weight: 700;
+      margin: 32px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--teal-soft);
+      color: var(--teal);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+    .card p, .card li { font-size: 13.5px; color: var(--muted); }
+    .card ul, .card ol { padding-left: 18px; margin-top: 8px; }
+    .card li { margin-bottom: 5px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #e2e8f0;
+    }
+    .tag-teal { color: var(--teal); font-weight: 700; }
+    .tag-orange { color: var(--orange); font-weight: 700; }
+    .tag-indigo { color: var(--indigo); font-weight: 700; }
+    .callout {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border-left: 3px solid var(--teal);
+      background: rgba(20, 184, 166, 0.08);
+      font-size: 13.5px;
+      color: #cbd5e1;
+    }
+    .callout.warn {
+      border-left-color: var(--orange);
+      background: var(--orange-soft);
+    }
+    .ritual-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 680px) { .ritual-box { grid-template-columns: 1fr; } }
+    footer {
+      margin-top: 44px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">⚡ Nvoke · Second Brain &amp; MCP</span>
+      <h1>Guide rapide : Connecter ton I.A. &amp; maîtriser le Workflow Nvoke</h1>
+      <p class="subtitle">
+        Capture tes notes en 1 seconde, laisse ton I.A. (Claude, Cursor, Antigravity…) les trier, préparer tes réunions et générer ton dashboard du matin — tout reste en pur Markdown sur ton PC.
+      </p>
+    </header>
+
+    <h2><span class="step-num">1</span> Connecter Nvoke à ton I.A. (MCP)</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>🟣 Claude Desktop (Compte Teams / Pro)</h3>
+        <ol>
+          <li>Dans Nvoke : <strong>⚙️ Paramètres → Stockage &amp; I.A.</strong>, choisis ton dossier racine.</li>
+          <li>Clique sur <strong>📦 Ouvrir <code>nvoke.mcpb</code></strong>.</li>
+          <li>Dans Claude Desktop : <strong>Paramètres → Extensions → Paramètres avancés → Installer une extension…</strong> (ou glisse-dépose <code>nvoke.mcpb</code>).</li>
+          <li>Active l'extension <strong>Nvoke Second Brain</strong> et redémarre Claude.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>⚡ Cursor, Antigravity, Windsurf</h3>
+        <ol>
+          <li>Dans Nvoke : <strong>⚙️ Paramètres → Stockage &amp; I.A.</strong>, choisis ton dossier racine.</li>
+          <li>Clique sur <strong>Connecter en 1 clic</strong> en face de ton client I.A. (Nvoke crée tes dossiers et configure le MCP automatiquement).</li>
+          <li>Redémarre ton client I.A. pour charger les 12 outils <code>nvoke_*</code>.</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>🚀 Premier lancement — Prompt « Config Nvoke » :</strong> une fois connecté, copie le prompt <strong>« Config Nvoke »</strong> depuis les Paramètres Nvoke et colle-le dans ton I.A. Elle va vérifier le MCP, te poser quelques questions rapides (ton rôle, tes outils comme Asana/Outlook, tes contacts) et remplir ton dossier <code>context/</code>.
+    </div>
+
+    <h2><span class="step-num">2</span> Les 6 dossiers de ton Espace Nvoke</h2>
+    <p class="subtitle" style="margin-bottom: 12px;">Tout est en Markdown standard : lisible dans l'Explorateur, VS Code, ou directement comme coffre dans <strong>Obsidian</strong>.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h3>📥 <code>nvoke/</code></h3>
+        <p><strong>Inbox (zone chaude).</strong> Toutes tes notes rapides prises avec <code>Ctrl+Alt+N</code> et tes captures d'écran (<code>nvoke/images/</code>).</p>
+      </div>
+      <div class="card">
+        <h3>📂 <code>topics/</code></h3>
+        <p><strong>Projets &amp; Sujets.</strong> Fiches durables alimentées par l'I.A. lors des reviews (<code>#mon-projet</code>).</p>
+      </div>
+      <div class="card">
+        <h3>📅 <code>meetings/</code></h3>
+        <p><strong>Réunions.</strong> Journaux continus par réunion récurrente, rattachés à tes tags <code>$Reunion</code>.</p>
+      </div>
+      <div class="card">
+        <h3>🧠 <code>context/</code></h3>
+        <p><strong>Mémoire stable.</strong> <code>profile.md</code> (préférences &amp; outils), <code>people.md</code> (annuaire) et <code>glossary.md</code> (sigles) pour zéro hallucination.</p>
+      </div>
+      <div class="card">
+        <h3>📊 <code>artefacts/</code></h3>
+        <p><strong>Dashboards &amp; Livrables.</strong> Contient ton <code>daily_dashboard.html</code> généré le matin et tout rapport demandé à l'I.A.</p>
+      </div>
+      <div class="card">
+        <h3>🗄️ <code>archive/</code></h3>
+        <p><strong>Zone froide.</strong> Notes inbox entièrement traitées et fusionnées par date (<code>YYMMDD_nvoke.md</code>).</p>
+      </div>
+    </div>
+
+    <h2><span class="step-num">3</span> Le Workflow Nvoke : tes 5 super-pouvoirs</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3><span class="tag-orange">@agent</span> (ou <code>/agent</code>) — Directive I.A.</h3>
+        <p>Toute ligne commençant par <code>@agent</code> est une <strong>instruction directe pour ton I.A.</strong> (ex: <code>@agent résume cette réu et liste les actions</code>). Lors de la review, l'I.A. s'arrête dessus en priorité avant d'archiver.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag-indigo">@Trigramme</span> — Mention personne</h3>
+        <p>Tape <code>@BHe</code> ou <code>@Marie</code> pour identifier un interlocuteur. L'I.A. croise avec <code>context/people.md</code> et te demande de clarifier tout nouveau contact.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag-teal">$Reunion</span> — Tag Calendrier (touche <code>$</code>)</h3>
+        <p>Connecte ton lien Outlook <code>.ics</code> dans les Paramètres, puis tape <code>$</code> dans une note pour insérer le tag de ta réunion. L'I.A. relie la note à ton agenda et la range dans <code>meetings/</code>.</p>
+      </div>
+      <div class="card">
+        <h3><span class="tag-teal">#tag</span> &amp; <code>- [ ]</code> — Sujets &amp; Tâches</h3>
+        <p>Utilise un <code>#tag</code> par priorité/projet pour classer dans <code>topics/</code>. Les notes contenant des tâches ouvertes (<code>- [ ]</code>) <strong>restent dans l'inbox</strong> tant qu'elles ne sont pas cochées (ou marquées <code>#done</code>).</p>
+      </div>
+    </div>
+
+    <div class="callout warn">
+      <strong>Ne pas confondre :</strong> <code>@agent</code> = ordre exécuté par l'I.A. · <code>@Trigramme</code> = personne humaine à relier à l'annuaire.
+    </div>
+
+    <h2><span class="step-num">4</span> Les 2 rituels quotidiens avec ton I.A.</h2>
+    <div class="ritual-box">
+      <div class="card">
+        <h3>☀️ Le matin : <code>briefing</code></h3>
+        <ul>
+          <li>Demande à ton I.A. : <em>« Fais mon briefing du jour »</em> (ou <em>« Prépare mon point avec X »</em>).</li>
+          <li>Elle croise <code>context/</code>, ton agenda <code>.ics</code>, ton inbox et tes fiches projets.</li>
+          <li>Elle génère <strong><code>artefacts/daily_dashboard.html</code></strong> et te donne le lien à ouvrir dans ton navigateur.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🌙 Le soir : <code>daily_review</code></h3>
+        <ul>
+          <li>Demande à ton I.A. : <em>« Lance ma review quotidienne Nvoke »</em>.</li>
+          <li>Elle exécute tes <code>@agent</code>, te pose ses questions de désambiguïsation (sigles/contacts inconnus) et enrichit <code>context/</code>.</li>
+          <li>Après ta validation, elle ventile dans <code>topics/</code> &amp; <code>meetings/</code> et archive les notes soldées dans <code>archive/</code>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>
+      Nvoke — Tes notes restent 100 % locales, ouvertes et lisibles par toi comme par ton I.A.
+    </footer>
+  </div>
+</body>
+</html>

@@ -6,6 +6,7 @@ const { loadConfig, saveConfig, DEFAULT_CONFIG, ensureDirSync } = require('./con
 const { NotesService } = require('./notesService');
 const calendarService = require('./calendarService');
 const { UpdateService } = require('./updateService');
+const mcpService = require('./mcp/mcpService');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'safe-notes', privileges: { standard: true, secure: true, supportFetchAPI: true } }
@@ -415,33 +416,72 @@ function setupIpc() {
     return null;
   });
 
-  ipcMain.handle('app:createAiFolders', async (_event, { rootDir, topicsFolder = 'nvoke_topics', archiveFolder = 'nvoke_archive' } = {}) => {
-    const baseDir = rootDir || config.obsidianVaultDir || path.dirname(config.notesDir);
-    if (!baseDir) return { ok: false, error: 'Aucun dossier racine spécifié' };
-    const resolvedBase = path.resolve(baseDir);
-    const cleanTopics = (topicsFolder || 'nvoke_topics').trim().replace(/^[/\\]+|[/\\]+$/g, '') || 'nvoke_topics';
-    const cleanArchive = (archiveFolder || 'nvoke_archive').trim().replace(/^[/\\]+|[/\\]+$/g, '') || 'nvoke_archive';
-    const resolvedTopics = path.resolve(resolvedBase, cleanTopics);
-    const resolvedArchive = path.resolve(resolvedBase, cleanArchive);
+  ipcMain.handle('app:createAiFolders', async (_event, opts = {}) => {
+    const baseDir = opts.rootDir || config.obsidianVaultDir || path.dirname(config.notesDir);
+    return mcpService.scaffoldSecondBrainWorkspace({
+      rootDir: baseDir,
+      topicsFolder: opts.topicsFolder || config.obsidianProjectsFolder || 'topics',
+      meetingsFolder: opts.meetingsFolder || config.obsidianMeetingsFolder || 'meetings',
+      contextFolder: opts.contextFolder || config.obsidianContextFolder || 'context',
+      artifactsFolder: opts.artifactsFolder || config.obsidianArtifactsFolder || 'artefacts',
+      archiveFolder: opts.archiveFolder || config.obsidianArchivesFolder || 'archive'
+    });
+  });
 
-    if (
-      !resolvedTopics.startsWith(resolvedBase + path.sep) ||
-      !resolvedArchive.startsWith(resolvedBase + path.sep)
-    ) {
-      return { ok: false, error: 'Chemin de sous-dossier invalide' };
+  ipcMain.handle('mcp:getStatus', async () => {
+    return mcpService.detectAiClients({
+      isPackaged: app.isPackaged,
+      execPath: process.execPath,
+      resourcesPath: process.resourcesPath
+    });
+  });
+
+  ipcMain.handle('mcp:install', async (_event, { clientId, scaffoldOptions } = {}) => {
+    let scaffoldResult = null;
+    if (scaffoldOptions && scaffoldOptions.rootDir) {
+      scaffoldResult = mcpService.scaffoldSecondBrainWorkspace(scaffoldOptions);
+      if (!scaffoldResult.ok) {
+        return scaffoldResult;
+      }
     }
+    const installRes = mcpService.installMcpForClient(clientId, {
+      isPackaged: app.isPackaged,
+      execPath: process.execPath,
+      resourcesPath: process.resourcesPath
+    });
+    return { ...installRes, scaffoldResult };
+  });
 
-    ensureDirSync(resolvedBase);
-    ensureDirSync(path.join(resolvedBase, 'nvoke'));
-    ensureDirSync(path.join(resolvedBase, 'nvoke', 'images'));
-    ensureDirSync(resolvedTopics);
-    ensureDirSync(resolvedArchive);
-    return {
-      ok: true,
-      rootDir: resolvedBase,
-      topicsFolder: cleanTopics,
-      archiveFolder: cleanArchive
-    };
+  ipcMain.handle('mcp:uninstall', async (_event, { clientId } = {}) => {
+    return mcpService.uninstallMcpForClient(clientId);
+  });
+
+  function resolvePackagedAsset(filename) {
+    if (app.isPackaged) {
+      return path.join(process.resourcesPath, filename);
+    }
+    return path.join(__dirname, '..', 'assets', filename);
+  }
+
+  ipcMain.handle('mcp:openMcpb', async () => {
+    const mcpbPath = resolvePackagedAsset('nvoke.mcpb');
+    if (!fs.existsSync(mcpbPath)) {
+      return { ok: false, error: 'Fichier nvoke.mcpb introuvable. Lance npm run build:mcpb.' };
+    }
+    shell.showItemInFolder(mcpbPath);
+    return { ok: true, path: mcpbPath };
+  });
+
+  ipcMain.handle('mcp:openAiGuide', async () => {
+    const guidePath = resolvePackagedAsset('ai-guide.html');
+    if (!fs.existsSync(guidePath)) {
+      return { ok: false, error: 'Guide ai-guide.html introuvable.' };
+    }
+    const err = await shell.openPath(guidePath);
+    if (err) {
+      return { ok: false, error: err };
+    }
+    return { ok: true, path: guidePath };
   });
 
   ipcMain.handle('app:createWelcomeNote', async () => {

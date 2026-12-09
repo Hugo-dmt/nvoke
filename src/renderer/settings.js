@@ -175,6 +175,130 @@ export function updateAISkillsPreviews() {
   }
 }
 
+function showMcpStatus(message, type = 'success') {
+  if (!dom.mcpStatusMessage) return;
+  dom.mcpStatusMessage.textContent = message;
+  dom.mcpStatusMessage.className = `mcp-status-message ${type}`;
+  dom.mcpStatusMessage.classList.remove('hidden');
+}
+
+function getCurrentAiScaffoldOptions() {
+  const rootDir = (dom.obsidianVaultInput && dom.obsidianVaultInput.value.trim().replace(/[\\/]+$/, '')) ||
+    (state.appConfig && state.appConfig.obsidianVaultDir) ||
+    (dom.notesDirInput && dom.notesDirInput.value.trim().replace(/[/\\]nvoke$/i, '')) ||
+    '';
+
+  return {
+    rootDir,
+    topicsFolder: (dom.obsidianProjectsInput && dom.obsidianProjectsInput.value.trim()) || 'topics',
+    meetingsFolder: (dom.obsidianMeetingsInput && dom.obsidianMeetingsInput.value.trim()) || 'meetings',
+    contextFolder: (dom.obsidianContextInput && dom.obsidianContextInput.value.trim()) || 'context',
+    artifactsFolder: (dom.obsidianArtifactsInput && dom.obsidianArtifactsInput.value.trim()) || 'artefacts',
+    archiveFolder: (dom.obsidianArchivesInput && dom.obsidianArchivesInput.value.trim()) || 'archive'
+  };
+}
+
+export async function refreshMcpPanel() {
+  if (!window.api.getMcpStatus || !dom.mcpClientsList) return;
+  try {
+    const status = await window.api.getMcpStatus();
+    if (dom.mcpSnippetPreview && status.snippetJson) {
+      dom.mcpSnippetPreview.textContent = status.snippetJson;
+    }
+    if (dom.mcpSetupPromptPreview && status.setupPrompt) {
+      dom.mcpSetupPromptPreview.textContent = status.setupPrompt;
+    }
+
+    dom.mcpClientsList.innerHTML = '';
+    const clients = status.clients || [];
+
+    clients.forEach((client) => {
+      const row = document.createElement('div');
+      row.className = `mcp-client-row${client.connected ? ' connected' : ''}`;
+
+      const info = document.createElement('div');
+      info.className = 'mcp-client-info';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'mcp-client-name';
+      nameEl.textContent = client.name;
+
+      const badge = document.createElement('span');
+      badge.className = `mcp-client-badge ${client.connected ? 'connected' : (client.detected ? 'detected' : 'not-detected')}`;
+      badge.textContent = client.connected
+        ? 'Connecté'
+        : (client.detected ? 'Détecté' : 'Non détecté');
+
+      info.appendChild(nameEl);
+      info.appendChild(badge);
+
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
+      actionBtn.className = client.connected ? 'btn-mcp-action disconnect' : 'btn-mcp-action connect';
+      actionBtn.textContent = client.connected ? 'Déconnecter' : 'Connecter en 1 clic';
+
+      actionBtn.addEventListener('click', async () => {
+        actionBtn.disabled = true;
+        try {
+          if (client.connected) {
+            const res = await window.api.uninstallMcpClient({ clientId: client.id });
+            if (res && res.ok) {
+              showMcpStatus(`Nvoke MCP déconnecté de ${client.name}. Redémarre ${client.name} pour appliquer.`, 'info');
+            } else {
+              showMcpStatus((res && res.error) || 'Erreur lors de la déconnexion.', 'error');
+            }
+          } else {
+            const scaffoldOptions = getCurrentAiScaffoldOptions();
+            if (!scaffoldOptions.rootDir) {
+              showMcpStatus('Choisis d\'abord un dossier racine ci-dessus avant de connecter ton I.A.', 'error');
+              actionBtn.disabled = false;
+              return;
+            }
+
+            // Persist current folder config so the MCP server reads the exact same paths immediately
+            const updatedCfg = await window.api.updateConfig({
+              isObsidianIntegration: true,
+              obsidianVaultDir: scaffoldOptions.rootDir,
+              obsidianProjectsFolder: scaffoldOptions.topicsFolder,
+              obsidianMeetingsFolder: scaffoldOptions.meetingsFolder,
+              obsidianContextFolder: scaffoldOptions.contextFolder,
+              obsidianArtifactsFolder: scaffoldOptions.artifactsFolder,
+              obsidianArchivesFolder: scaffoldOptions.archiveFolder,
+              aiFoldersConfigured: true
+            });
+            if (updatedCfg) state.appConfig = updatedCfg;
+            pendingAiFoldersConfigured = true;
+            pendingAiFoldersToCreate = null;
+            syncAiFoldersSetupView(true);
+
+            const res = await window.api.installMcpClient({
+              clientId: client.id,
+              scaffoldOptions
+            });
+            if (res && res.ok) {
+              const createdCount = res.scaffoldResult && res.scaffoldResult.createdFiles ? res.scaffoldResult.createdFiles.length : 0;
+              const extra = createdCount > 0 ? ` (${createdCount} fichiers guides créés)` : '';
+              showMcpStatus(`Connecté à ${client.name}${extra} ! Redémarre ${client.name} pour activer les outils Nvoke.`, 'success');
+            } else {
+              showMcpStatus((res && res.error) || 'Erreur lors de la connexion MCP.', 'error');
+            }
+          }
+          await refreshMcpPanel();
+        } catch (err) {
+          showMcpStatus(`Erreur MCP : ${err.message}`, 'error');
+          actionBtn.disabled = false;
+        }
+      });
+
+      row.appendChild(info);
+      row.appendChild(actionBtn);
+      dom.mcpClientsList.appendChild(row);
+    });
+  } catch (err) {
+    console.error('Failed to refresh MCP panel:', err);
+  }
+}
+
 const SETTINGS_SECTION_META = {
   general: {
     title: 'Général & Fenêtre',
@@ -234,10 +358,19 @@ export async function openSettings() {
     dom.obsidianVaultInput.value = state.appConfig.obsidianVaultDir || '';
   }
   if (dom.obsidianProjectsInput) {
-    dom.obsidianProjectsInput.value = state.appConfig.obsidianProjectsFolder || 'nvoke_topics';
+    dom.obsidianProjectsInput.value = state.appConfig.obsidianProjectsFolder || 'topics';
+  }
+  if (dom.obsidianMeetingsInput) {
+    dom.obsidianMeetingsInput.value = state.appConfig.obsidianMeetingsFolder || 'meetings';
+  }
+  if (dom.obsidianContextInput) {
+    dom.obsidianContextInput.value = state.appConfig.obsidianContextFolder || 'context';
+  }
+  if (dom.obsidianArtifactsInput) {
+    dom.obsidianArtifactsInput.value = state.appConfig.obsidianArtifactsFolder || 'artefacts';
   }
   if (dom.obsidianArchivesInput) {
-    dom.obsidianArchivesInput.value = state.appConfig.obsidianArchivesFolder || 'nvoke_archive';
+    dom.obsidianArchivesInput.value = state.appConfig.obsidianArchivesFolder || 'archive';
   }
 
   if (dom.normalStorageContainer && dom.obsidianStorageContainer && dom.aiIntegrationSection) {
@@ -276,6 +409,7 @@ export async function openSettings() {
   }
 
   updateAISkillsPreviews();
+  refreshMcpPanel();
   switchSettingsSection('general');
   dom.settingsModal.classList.remove('hidden');
   if (dom.settingsBtn) dom.settingsBtn.classList.add('active');
@@ -325,8 +459,11 @@ export async function saveSettings(onAfterSave) {
 
   const isObsidianIntegration = dom.obsidianIntegrationCheckbox ? dom.obsidianIntegrationCheckbox.checked : false;
   const obsidianVaultDir = dom.obsidianVaultInput ? dom.obsidianVaultInput.value.trim().replace(/[\\/]+$/, '') : '';
-  const obsidianProjectsFolder = (dom.obsidianProjectsInput && dom.obsidianProjectsInput.value.trim()) || 'nvoke_topics';
-  const obsidianArchivesFolder = (dom.obsidianArchivesInput && dom.obsidianArchivesInput.value.trim()) || 'nvoke_archive';
+  const obsidianProjectsFolder = (dom.obsidianProjectsInput && dom.obsidianProjectsInput.value.trim()) || 'topics';
+  const obsidianMeetingsFolder = (dom.obsidianMeetingsInput && dom.obsidianMeetingsInput.value.trim()) || 'meetings';
+  const obsidianContextFolder = (dom.obsidianContextInput && dom.obsidianContextInput.value.trim()) || 'context';
+  const obsidianArtifactsFolder = (dom.obsidianArtifactsInput && dom.obsidianArtifactsInput.value.trim()) || 'artefacts';
+  const obsidianArchivesFolder = (dom.obsidianArchivesInput && dom.obsidianArchivesInput.value.trim()) || 'archive';
   const autoCheckUpdates = dom.autoCheckUpdatesCheckbox ? dom.autoCheckUpdatesCheckbox.checked : true;
   const launchAtStartup = dom.launchAtStartupCheckbox ? dom.launchAtStartupCheckbox.checked : true;
   const aiFoldersConfigured = Boolean(pendingAiFoldersConfigured);
@@ -335,6 +472,9 @@ export async function saveSettings(onAfterSave) {
     await window.api.createAiFolders({
       rootDir: obsidianVaultDir,
       topicsFolder: obsidianProjectsFolder,
+      meetingsFolder: obsidianMeetingsFolder,
+      contextFolder: obsidianContextFolder,
+      artifactsFolder: obsidianArtifactsFolder,
       archiveFolder: obsidianArchivesFolder
     });
     pendingAiFoldersToCreate = null;
@@ -355,6 +495,9 @@ export async function saveSettings(onAfterSave) {
     isObsidianIntegration,
     obsidianVaultDir,
     obsidianProjectsFolder,
+    obsidianMeetingsFolder,
+    obsidianContextFolder,
+    obsidianArtifactsFolder,
     obsidianArchivesFolder,
     autoCheckUpdates,
     launchAtStartup,
@@ -582,13 +725,19 @@ export function initSettingsAndOnboardingEvents({ onAfterSettingsSave, refreshNo
         (dom.notesDirInput && dom.notesDirInput.value.trim().replace(/[/\\]nvoke$/i, ''));
       if (!rootDir) return;
       if (dom.obsidianVaultInput) dom.obsidianVaultInput.value = rootDir;
-      if (dom.obsidianProjectsInput) dom.obsidianProjectsInput.value = 'nvoke_topics';
-      if (dom.obsidianArchivesInput) dom.obsidianArchivesInput.value = 'nvoke_archive';
+      if (dom.obsidianProjectsInput) dom.obsidianProjectsInput.value = 'topics';
+      if (dom.obsidianMeetingsInput) dom.obsidianMeetingsInput.value = 'meetings';
+      if (dom.obsidianContextInput) dom.obsidianContextInput.value = 'context';
+      if (dom.obsidianArtifactsInput) dom.obsidianArtifactsInput.value = 'artefacts';
+      if (dom.obsidianArchivesInput) dom.obsidianArchivesInput.value = 'archive';
       pendingAiFoldersConfigured = true;
       pendingAiFoldersToCreate = {
         rootDir,
-        topicsFolder: 'nvoke_topics',
-        archiveFolder: 'nvoke_archive'
+        topicsFolder: 'topics',
+        meetingsFolder: 'meetings',
+        contextFolder: 'context',
+        artifactsFolder: 'artefacts',
+        archiveFolder: 'archive'
       };
       syncAiFoldersSetupView(true);
       updateAISkillsPreviews();
@@ -652,6 +801,64 @@ export function initSettingsAndOnboardingEvents({ onAfterSettingsSave, refreshNo
       updateAISkillsPreviews();
     });
   });
+
+  if (dom.openMcpbBundleBtn && window.api.openMcpbBundle) {
+    dom.openMcpbBundleBtn.addEventListener('click', async () => {
+      const res = await window.api.openMcpbBundle();
+      if (res && res.ok) {
+        showMcpStatus('Fichier nvoke.mcpb affiché dans l\'Explorateur : glisse-le dans Claude Desktop → Paramètres → Extensions → Paramètres avancés.', 'info');
+      } else {
+        showMcpStatus((res && res.error) || 'Impossible d\'ouvrir nvoke.mcpb.', 'error');
+      }
+    });
+  }
+
+  if (dom.openAiGuideBtn && window.api.openAiGuide) {
+    dom.openAiGuideBtn.addEventListener('click', async () => {
+      const res = await window.api.openAiGuide();
+      if (!res || !res.ok) {
+        showMcpStatus((res && res.error) || 'Impossible d\'ouvrir le guide I.A.', 'error');
+      }
+    });
+  }
+
+  if (dom.copyMcpSetupPromptBtn) {
+    dom.copyMcpSetupPromptBtn.addEventListener('click', async () => {
+      const text = dom.mcpSetupPromptPreview ? dom.mcpSetupPromptPreview.textContent : '';
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        dom.copyMcpSetupPromptBtn.classList.add('copied');
+        const textSpan = dom.copyMcpSetupPromptBtn.querySelector('.copy-text');
+        if (textSpan) textSpan.textContent = 'Copié !';
+        setTimeout(() => {
+          dom.copyMcpSetupPromptBtn.classList.remove('copied');
+          if (textSpan) textSpan.textContent = 'Copier « Config Nvoke »';
+        }, 2000);
+      } catch (err) {
+        console.error('Clipboard copy failed:', err);
+      }
+    });
+  }
+
+  if (dom.copyMcpSnippetBtn) {
+    dom.copyMcpSnippetBtn.addEventListener('click', async () => {
+      const text = dom.mcpSnippetPreview ? dom.mcpSnippetPreview.textContent : '';
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        dom.copyMcpSnippetBtn.classList.add('copied');
+        const textSpan = dom.copyMcpSnippetBtn.querySelector('.copy-text');
+        if (textSpan) textSpan.textContent = 'Copié !';
+        setTimeout(() => {
+          dom.copyMcpSnippetBtn.classList.remove('copied');
+          if (textSpan) textSpan.textContent = 'Copier JSON';
+        }, 2000);
+      } catch (err) {
+        console.error('Clipboard copy failed:', err);
+      }
+    });
+  }
 
   if (dom.copyConsultSkillBtn) {
     dom.copyConsultSkillBtn.addEventListener('click', async () => {

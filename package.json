@@ -7,10 +7,11 @@
   "scripts": {
     "start": "electron .",
     "icons": "node ./node_modules/electron/cli.js generate_icons.js && node make_ico.js",
-    "pack": "electron-builder --dir",
-    "build": "electron-builder --win nsis --publish never",
-    "build:portable": "electron-builder --win portable",
-    "dist": "electron-builder --win nsis --publish never",
+    "build:mcpb": "node scripts/build-mcpb.js",
+    "pack": "npm run build:mcpb && electron-builder --dir",
+    "build": "npm run build:mcpb && electron-builder --win nsis --publish never",
+    "build:portable": "npm run build:mcpb && electron-builder --win portable",
+    "dist": "npm run build:mcpb && electron-builder --win nsis --publish never",
     "release": "node scripts/publish-release.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -54,6 +55,16 @@
       "assets/icon.ico",
       "assets/tray-icon.png",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/nvoke.mcpb",
+        "to": "nvoke.mcpb"
+      },
+      {
+        "from": "assets/ai-guide.html",
+        "to": "ai-guide.html"
+      }
     ]
   },
   "keywords": [],
@@ -66,10 +77,13 @@
   "type": "commonjs",
   "devDependencies": {
     "electron": "^44.7.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "electron-updater": "^6.8.11",
-    "node-ical": "^0.27.3"
+    "node-ical": "^0.27.3",
+    "zod": "^4.6.7"
   }
 }

@@ -21,6 +21,13 @@ contextBridge.exposeInMainWorld('api', {
   createAiFolders: (opts) => ipcRenderer.invoke('app:createAiFolders', opts),
   createWelcomeNote: () => ipcRenderer.invoke('app:createWelcomeNote'),
 
+  // MCP Server & 1-Click AI Client Integration
+  getMcpStatus: () => ipcRenderer.invoke('mcp:getStatus'),
+  installMcpClient: (payload) => ipcRenderer.invoke('mcp:install', payload),
+  uninstallMcpClient: (payload) => ipcRenderer.invoke('mcp:uninstall', payload),
+  openMcpbBundle: () => ipcRenderer.invoke('mcp:openMcpb'),
+  openAiGuide: () => ipcRenderer.invoke('mcp:openAiGuide'),
+
   toggleCompanionMode: () => ipcRenderer.invoke('window:toggleCompanion'),
   onCompanionModeChanged: (callback) => {
     ipcRenderer.removeAllListeners('companion-mode-changed');
