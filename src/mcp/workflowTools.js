@@ -655,13 +655,11 @@ function registerWorkflowTools(server) {
 
         const prevContent = fs.readFileSync(fullPath, 'utf-8');
         const fm = parseFrontmatter(prevContent);
-        const alreadyPinned = Boolean(fm.data && fm.data.pinned === true);
+        const hasFrontMatterPin = Boolean(fm.data && fm.data.pinned === true);
+        const hasNativePin = scope === 'inbox' && ctx.config.pinnedNoteFilename === safeRel;
+        const alreadyPinned = hasFrontMatterPin || hasNativePin;
+
         if (pinned && alreadyPinned) {
-          if (scope === 'inbox' && ctx.config.pinnedNoteFilename !== safeRel) {
-            const cfg = loadConfig();
-            cfg.pinnedNoteFilename = safeRel;
-            saveConfig(cfg);
-          }
           return jsonResult({
             success: true,
             dryRun,
@@ -669,6 +667,7 @@ function registerWorkflowTools(server) {
             relativePath: safeRel,
             pinned: true,
             alreadyPinned: true,
+            pinMechanism: hasFrontMatterPin && hasNativePin ? 'both' : (hasNativePin ? 'native' : 'frontmatter'),
             message: 'La note est déjà épinglée.'
           });
         }

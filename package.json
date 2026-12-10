@@ -1,7 +1,7 @@
 {
   "name": "nvoke",
   "productName": "Nvoke",
-  "version": "1.2.0",
+  "version": "1.3.2",
   "description": "Nvoke - Bloc-notes flottant invoqué instantanément au raccourci clavier",
   "main": "src/main.js",
   "scripts": {

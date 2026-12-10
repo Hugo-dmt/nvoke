@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { loadConfig, ensureDirSync } = require('../config');
 const { NotesService, extractTags, extractImageFilenames } = require('../notesService');
 
@@ -81,39 +82,111 @@ function normalizeLineEndings(text, eol = '\n') {
   return String(text || '').replace(/\r?\n/g, eol);
 }
 
+function computeDirectiveId(text) {
+  const norm = String(text || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return 'dir_' + crypto.createHash('sha256').update(norm, 'utf-8').digest('hex').slice(0, 8);
+}
+
 function createUnifiedDiff(label, beforeText, afterText) {
-  const beforeLines = String(beforeText || '').replace(/\r\n/g, '\n').split('\n');
-  const afterLines = String(afterText || '').replace(/\r\n/g, '\n').split('\n');
-  if (beforeText === afterText) {
+  const beforeNorm = String(beforeText || '').replace(/\r\n/g, '\n');
+  const afterNorm = String(afterText || '').replace(/\r\n/g, '\n');
+  if (beforeNorm === afterNorm) {
     return `--- a/${label}\n+++ b/${label}\n(aucune modification)`;
   }
 
-  // Find common prefix and suffix for compact diff
-  let start = 0;
-  while (start < beforeLines.length && start < afterLines.length && beforeLines[start] === afterLines[start]) {
-    start++;
+  const a = beforeNorm.split('\n');
+  const b = afterNorm.split('\n');
+  const n = a.length;
+  const m = b.length;
+
+  let ops;
+  if (n * m <= 250000) {
+    const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        if (a[i] === b[j]) {
+          dp[i][j] = dp[i + 1][j + 1] + 1;
+        } else {
+          dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+    }
+    ops = [];
+    let i = 0;
+    let j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) {
+        ops.push({ type: ' ', line: a[i], aIdx: i + 1, bIdx: j + 1 });
+        i++;
+        j++;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        ops.push({ type: '-', line: a[i], aIdx: i + 1, bIdx: j + 1 });
+        i++;
+      } else {
+        ops.push({ type: '+', line: b[j], aIdx: i + 1, bIdx: j + 1 });
+        j++;
+      }
+    }
+    while (i < n) {
+      ops.push({ type: '-', line: a[i], aIdx: i + 1, bIdx: j + 1 });
+      i++;
+    }
+    while (j < m) {
+      ops.push({ type: '+', line: b[j], aIdx: i + 1, bIdx: j + 1 });
+      j++;
+    }
+  } else {
+    let start = 0;
+    while (start < n && start < m && a[start] === b[start]) start++;
+    let endA = n - 1;
+    let endB = m - 1;
+    while (endA >= start && endB >= start && a[endA] === b[endB]) {
+      endA--;
+      endB--;
+    }
+    ops = [];
+    for (let k = 0; k < start; k++) ops.push({ type: ' ', line: a[k], aIdx: k + 1, bIdx: k + 1 });
+    for (let k = start; k <= endA; k++) ops.push({ type: '-', line: a[k], aIdx: k + 1, bIdx: start + 1 });
+    for (let k = start; k <= endB; k++) ops.push({ type: '+', line: b[k], aIdx: start + 1, bIdx: k + 1 });
+    for (let k = endA + 1, kb = endB + 1; k < n; k++, kb++) ops.push({ type: ' ', line: a[k], aIdx: k + 1, bIdx: kb + 1 });
   }
-  let endBefore = beforeLines.length - 1;
-  let endAfter = afterLines.length - 1;
-  while (endBefore >= start && endAfter >= start && beforeLines[endBefore] === afterLines[endAfter]) {
-    endBefore--;
-    endAfter--;
+
+  const CONTEXT = 2;
+  const changedIndices = [];
+  ops.forEach((op, idx) => {
+    if (op.type !== ' ') changedIndices.push(idx);
+  });
+  if (changedIndices.length === 0) {
+    return `--- a/${label}\n+++ b/${label}\n(aucune modification)`;
   }
 
-  const ctxStart = Math.max(0, start - 2);
-  const ctxEndBefore = Math.min(beforeLines.length - 1, endBefore + 2);
-  const ctxEndAfter = Math.min(afterLines.length - 1, endAfter + 2);
+  const hunks = [];
+  let hStart = Math.max(0, changedIndices[0] - CONTEXT);
+  let hEnd = Math.min(ops.length - 1, changedIndices[0] + CONTEXT);
 
-  const out = [
-    `--- a/${label}`,
-    `+++ b/${label}`,
-    `@@ -${ctxStart + 1},${Math.max(0, ctxEndBefore - ctxStart + 1)} +${ctxStart + 1},${Math.max(0, ctxEndAfter - ctxStart + 1)} @@`
-  ];
+  for (let k = 1; k < changedIndices.length; k++) {
+    const nextStart = Math.max(0, changedIndices[k] - CONTEXT);
+    const nextEnd = Math.min(ops.length - 1, changedIndices[k] + CONTEXT);
+    if (nextStart <= hEnd + 1) {
+      hEnd = nextEnd;
+    } else {
+      hunks.push([hStart, hEnd]);
+      hStart = nextStart;
+      hEnd = nextEnd;
+    }
+  }
+  hunks.push([hStart, hEnd]);
 
-  for (let i = ctxStart; i < start; i++) out.push(` ${beforeLines[i]}`);
-  for (let i = start; i <= endBefore; i++) out.push(`-${beforeLines[i]}`);
-  for (let i = start; i <= endAfter; i++) out.push(`+${afterLines[i]}`);
-  for (let i = endBefore + 1; i <= ctxEndBefore; i++) out.push(` ${beforeLines[i]}`);
+  const out = [`--- a/${label}`, `+++ b/${label}`];
+  for (const [s, e] of hunks) {
+    const slice = ops.slice(s, e + 1);
+    const aStart = slice[0].aIdx;
+    const bStart = slice[0].bIdx;
+    const aCount = slice.filter((o) => o.type !== '+').length;
+    const bCount = slice.filter((o) => o.type !== '-').length;
+    out.push(`@@ -${aStart},${aCount} +${bStart},${bCount} @@`);
+    slice.forEach((o) => out.push(`${o.type}${o.line}`));
+  }
 
   return out.join('\n');
 }
@@ -222,6 +295,8 @@ function parseNoteMetadata(content) {
   const openTodos = [];
   const doneTodos = [];
   let inCodeBlock = false;
+  let currentSection = null;
+  let currentParentTask = null;
 
   lines.forEach((line, idx) => {
     const trimmed = line.trim();
@@ -231,26 +306,47 @@ function parseNoteMetadata(content) {
     }
     if (inCodeBlock) return;
 
+    if (trimmed === '' || trimmed === '---') {
+      currentParentTask = null;
+      return;
+    }
+
+    const headerMatch = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    if (headerMatch) {
+      currentSection = trimmed;
+      currentParentTask = null;
+      return;
+    }
+
+    const taskMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+    if (taskMatch) {
+      const rest = taskMatch[2].trim();
+      const boldMatch = rest.match(/\*\*(.+?)\*\*/);
+      currentParentTask = (boldMatch ? boldMatch[1] : rest).trim();
+
+      let blockText = rest;
+      for (let j = idx + 1; j < lines.length; j++) {
+        const t = lines[j].trim();
+        if (t === '' || t === '---' || /^#{1,6}\s+/.test(t) || /^[-*]\s+\[[ xX]\]/.test(t)) break;
+        blockText += ' ' + t;
+      }
+      const taskTags = extractCleanTags(blockText);
+      if (taskMatch[1] === ' ') {
+        openTodos.push({ line: idx + 1, text: rest, tags: taskTags });
+      } else {
+        doneTodos.push({ line: idx + 1, text: rest, tags: taskTags });
+      }
+      return;
+    }
+
     if (/^(@agent|\/agent)\b/i.test(trimmed)) {
-      agentDirectives.push({ line: idx + 1, text: trimmed });
-    }
-    const openMatch = trimmed.match(/^[-*]\s+\[\s\]\s+(.+)$/);
-    if (openMatch) {
-      const nextLine = idx + 1 < lines.length ? lines[idx + 1] : '';
-      const tagLine = idx + 2 < lines.length && lines[idx + 1].trim().startsWith('>')
-        ? lines[idx + 2]
-        : (nextLine.trim().startsWith('#') ? nextLine : '');
-      const taskTags = extractCleanTags(`${openMatch[1]} ${tagLine}`);
-      openTodos.push({ line: idx + 1, text: openMatch[1].trim(), tags: taskTags });
-    }
-    const doneMatch = trimmed.match(/^[-*]\s+\[[xX]\]\s+(.+)$/);
-    if (doneMatch) {
-      const nextLine = idx + 1 < lines.length ? lines[idx + 1] : '';
-      const tagLine = idx + 2 < lines.length && lines[idx + 1].trim().startsWith('>')
-        ? lines[idx + 2]
-        : (nextLine.trim().startsWith('#') ? nextLine : '');
-      const taskTags = extractCleanTags(`${doneMatch[1]} ${tagLine}`);
-      doneTodos.push({ line: idx + 1, text: doneMatch[1].trim(), tags: taskTags });
+      agentDirectives.push({
+        id: computeDirectiveId(trimmed),
+        line: idx + 1,
+        text: trimmed,
+        parentTask: currentParentTask,
+        section: currentSection
+      });
     }
   });
 
@@ -339,6 +435,7 @@ module.exports = {
   resolveSafeArtifactPath,
   detectLineEnding,
   normalizeLineEndings,
+  computeDirectiveId,
   createUnifiedDiff,
   parseFrontmatter,
   setFrontmatterFields,

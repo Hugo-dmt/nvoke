@@ -10,9 +10,11 @@ const {
   resolveSafePath,
   detectLineEnding,
   normalizeLineEndings,
+  computeDirectiveId,
   createUnifiedDiff,
   parseFrontmatter,
   setFrontmatterFields,
+  parseNoteMetadata,
   walkMarkdownFiles,
   formatYYMMDD,
   formatYYYYMMDD,
@@ -207,6 +209,18 @@ function applyContentEdit({
   }
 
   throw new Error(`Mode d'édition inconnu: ${mode}`);
+}
+
+function appendDirectivesLog(ctx, { relativePath, directiveId, directiveText, outcome }) {
+  ensureDirSync(ctx.trashDir);
+  const logPath = path.join(ctx.trashDir, 'directives.md');
+  const stamp = new Date().toISOString();
+  const block = `- **${stamp}** | \`inbox/${relativePath}\` | \`${directiveId}\`\n  - Directive : \`${directiveText}\`\n  - Résultat : ${outcome}\n`;
+  if (!fs.existsSync(logPath)) {
+    fs.writeFileSync(logPath, `# Historique des directives @agent résolues\n\n${block}`, 'utf-8');
+  } else {
+    fs.appendFileSync(logPath, block, 'utf-8');
+  }
 }
 
 function appendTrashJournal(ctx, action, details) {
@@ -562,19 +576,20 @@ function registerEditTools(server) {
     }
   );
 
-  // Upgrades 3 + 9: nvoke_archive_notes (dryRun default true, confirm compat, protected notes, verify write)
+  // Upgrades 3 + 9 + Point 4d: nvoke_archive_notes (dryRun default true, confirm compat, protected notes, pendingDirectives guard, verify write)
   server.registerTool(
     'nvoke_archive_notes',
     {
-      description: 'Archive une ou plusieurs notes du sas dans archive/YYMMDD_nvoke.md. Par défaut dryRun=true (simulation) ; passe dryRun=false (ou confirm=true) pour exécuter.',
+      description: 'Archive une ou plusieurs notes du sas dans archive/YYMMDD_nvoke.md. Par défaut dryRun=true (simulation) ; refuse les notes protégées/épinglées et celles contenant des directives @agent non traitées (sauf includePendingDirectives=true).',
       inputSchema: {
         filenames: z.array(z.string()).min(1).describe('Noms des fichiers du sas à archiver.'),
         targetArchiveFilename: z.string().optional().describe('Nom du fichier d\'archive (défaut: YYMMDD_nvoke.md).'),
         dryRun: z.boolean().optional().describe('Simulation par défaut (true). Passer false pour archiver réellement.'),
-        confirm: z.boolean().optional().describe('Alias de confirmation : confirm=true équivaut à dryRun=false.')
+        confirm: z.boolean().optional().describe('Alias de confirmation : confirm=true équivaut à dryRun=false.'),
+        includePendingDirectives: z.boolean().optional().describe('Autoriser l\'archivage de notes contenant encore des directives @agent (défaut: false).')
       }
     },
-    async ({ filenames, targetArchiveFilename, dryRun, confirm }) => {
+    async ({ filenames, targetArchiveFilename, dryRun, confirm, includePendingDirectives = false }) => {
       try {
         const shouldExecute = confirm === true || dryRun === false;
         const effectiveDryRun = !shouldExecute;
@@ -588,6 +603,7 @@ function registerEditTools(server) {
 
         const toArchive = [];
         const protectedNotes = [];
+        const pendingDirectives = [];
         const missing = [];
 
         for (const filename of filenames) {
@@ -600,6 +616,20 @@ function registerEditTools(server) {
           if (protectionReason) {
             protectedNotes.push({ filename: note.filename, reason: protectionReason });
             continue;
+          }
+          const meta = parseNoteMetadata(note.content);
+          if (meta.agentDirectives.length > 0) {
+            pendingDirectives.push({
+              filename: note.filename,
+              directives: meta.agentDirectives
+            });
+            if (!includePendingDirectives) {
+              protectedNotes.push({
+                filename: note.filename,
+                reason: `${meta.agentDirectives.length} directive(s) @agent non traitée(s) (passe includePendingDirectives=true pour forcer)`
+              });
+              continue;
+            }
           }
           toArchive.push(note);
         }
@@ -614,6 +644,7 @@ function registerEditTools(server) {
               sizeBytes: Buffer.byteLength(n.content || '', 'utf-8')
             })),
             protectedIgnored: protectedNotes,
+            pendingDirectives,
             missing
           });
         }
@@ -648,7 +679,6 @@ function registerEditTools(server) {
           const merged = `${existing}\n\n---\n\n${chunks.join('\n\n---\n\n')}\n`;
           fs.writeFileSync(archivePath, merged, 'utf-8');
 
-          // Verify all chunks are present in written archive before deleting from inbox
           const written = fs.readFileSync(archivePath, 'utf-8');
           for (const note of toArchive) {
             if (!written.includes(`### ${note.title}`)) {
@@ -668,6 +698,7 @@ function registerEditTools(server) {
           archivedCount: toArchive.length,
           archived: toArchive.map((n) => n.filename),
           protectedIgnored: protectedNotes,
+          pendingDirectives,
           missing
         });
       } catch (err) {
@@ -676,18 +707,92 @@ function registerEditTools(server) {
     }
   );
 
-  // Upgrade 3 + Point 1 & 9: nvoke_planning_rollover
+  // Point 4b: nvoke_resolve_directive
+  server.registerTool(
+    'nvoke_resolve_directive',
+    {
+      description: 'Supprime uniquement une ligne de directive @agent traitée dans une note du sas (y compris la note de planning épinglée), sans toucher au reste du bloc, et journalise dans .nvoke-trash/directives.md.',
+      inputSchema: {
+        relativePath: z.string().describe('Nom de la note dans le sas (inbox).'),
+        directiveId: z.string().optional().describe('Identifiant stable de la directive (ex: "dir_a1b2c3d4").'),
+        text: z.string().optional().describe('Texte exact de la ligne @agent (alternatif à directiveId).'),
+        outcome: z.string().min(2).describe('Résumé court de ce qui a été fait pour résoudre la directive.'),
+        dryRun: z.boolean().optional().describe('Simule la suppression et renvoie le diff sans écrire (défaut: false).')
+      }
+    },
+    async ({ relativePath, directiveId, text, outcome, dryRun = false }) => {
+      try {
+        if (!directiveId && !text) {
+          throw new Error('Fournis "directiveId" ou "text" pour cibler la directive à résoudre.');
+        }
+        const ctx = getWorkspaceContext();
+        const { fullPath, relativePath: safeRel } = resolveSafePath(ctx.inboxDir, relativePath);
+        if (!fs.existsSync(fullPath)) {
+          throw new Error(`Note introuvable dans le sas: ${safeRel}`);
+        }
+
+        const prevContent = fs.readFileSync(fullPath, 'utf-8');
+        const eol = detectLineEnding(prevContent);
+        const meta = parseNoteMetadata(prevContent);
+
+        const match = meta.agentDirectives.find((d) => {
+          if (directiveId && d.id === directiveId) return true;
+          if (text && d.text.trim() === text.trim()) return true;
+          return false;
+        });
+
+        if (!match) {
+          throw new Error(`Directive introuvable (ou déjà résolue) dans ${safeRel}.`);
+        }
+
+        const lines = prevContent.split(/\r?\n/);
+        const targetLineIdx = match.line - 1;
+        if (!/^(@agent|\/agent)\b/i.test((lines[targetLineIdx] || '').trim())) {
+          throw new Error(`Sécurité : la ligne ${match.line} n'est pas une directive @agent.`);
+        }
+
+        // Remove ONLY the directive line, never leaving an extra blank line
+        lines.splice(targetLineIdx, 1);
+        const nextContent = lines.join(eol);
+        const diff = createUnifiedDiff(safeRel, prevContent, nextContent);
+
+        if (!dryRun) {
+          fs.writeFileSync(fullPath, nextContent, 'utf-8');
+          appendDirectivesLog(ctx, {
+            relativePath: safeRel,
+            directiveId: match.id,
+            directiveText: match.text,
+            outcome: outcome.trim()
+          });
+        }
+
+        return jsonResult({
+          success: true,
+          dryRun,
+          relativePath: safeRel,
+          resolvedDirective: match,
+          outcome: outcome.trim(),
+          diff
+        });
+      } catch (err) {
+        return errorResult(err);
+      }
+    }
+  );
+
+  // Upgrade 3 + Points 1, 2, 3, 4c, 9: nvoke_planning_rollover
   server.registerTool(
     'nvoke_planning_rollover',
     {
-      description: 'Maintenance quotidienne de la note "AAMMJJ Planning du jour" : renomme (fichier + H1), déplace les [x] vers "Fermés récemment", purge > 2 jours, applique la règle de pin par défaut, sans jamais modifier les lignes >.',
+      description: 'Maintenance quotidienne de la note "AAMMJJ Planning du jour" : renomme (fichier + H1), déplace les blocs complets [x] (y compris lignes de continuation et @agent) vers "Fermés récemment", purge > 2 jours, applique la règle de pin, renvoie pendingDirectives et un diff minimal.',
       inputSchema: {
         date: z.string().optional().describe('Date cible au format YYYY-MM-DD (défaut: aujourd\'hui).'),
         pinPlanning: z.enum(['auto', 'never']).optional().describe('Politique d\'épinglage : "auto" (défaut) épingle si aucune autre note du sas n\'est épinglée ; "never" désactive.'),
+        syncFrontMatter: z.boolean().optional().describe('Synchroniser pinned: true en front-matter même si déjà épinglée via le pin natif (défaut: false).'),
         dryRun: z.boolean().optional().describe('Simule les changements et renvoie le rapport + diff sans écrire (défaut: false).')
       }
     },
-    async ({ date, pinPlanning = 'auto', dryRun = false }) => {
+    async ({ date, pinPlanning = 'auto', syncFrontMatter = false, dryRun = false }) => {
       try {
         const ctx = getWorkspaceContext();
         const targetDate = date ? new Date(`${date}T12:00:00`) : new Date();
@@ -711,7 +816,6 @@ function registerEditTools(server) {
               isNew: true
             };
 
-        // Detect pinned notes across inbox
         const pinnedInInbox = [];
         for (const n of inboxNotes) {
           const nFm = parseFrontmatter(n.content);
@@ -720,25 +824,29 @@ function registerEditTools(server) {
             pinnedInInbox.push(n.filename);
           }
         }
+        const activeFm = parseFrontmatter(activeNote.content);
+        const hasFrontMatterPin = Boolean(activeFm.data && activeFm.data.pinned === true);
         const planningAlreadyPinned = !activeNote.isNew && pinnedInInbox.includes(activeNote.filename);
         const otherPinnedNote = pinnedInInbox.find((f) => f !== activeNote.filename) || null;
 
         let pinDecision = 'disabled';
         let pinnedNote = null;
-        let shouldSetPinOnPlanning = false;
+        let shouldPinNative = false;
+        let shouldWriteFrontMatterPin = false;
 
         if (planningAlreadyPinned) {
           pinDecision = 'kept';
           pinnedNote = desiredFilename;
-          shouldSetPinOnPlanning = true;
+          shouldPinNative = true;
+          shouldWriteFrontMatterPin = Boolean(syncFrontMatter && !hasFrontMatterPin);
         } else if (otherPinnedNote) {
           pinDecision = 'skipped_other_pinned';
           pinnedNote = otherPinnedNote;
-          shouldSetPinOnPlanning = false;
         } else if (pinPlanning !== 'never') {
           pinDecision = 'pinned_default';
           pinnedNote = desiredFilename;
-          shouldSetPinOnPlanning = true;
+          shouldPinNative = true;
+          shouldWriteFrontMatterPin = !hasFrontMatterPin;
         }
 
         const eol = detectLineEnding(activeNote.content);
@@ -774,25 +882,45 @@ function registerEditTools(server) {
             }
           }
         }
-
         const isInsideClosed = (idx) => closedHeaderIdx !== -1 && idx > closedHeaderIdx && idx < closedEndIdx;
 
+        // Track frontmatter line range so it's not flagged as orphan
+        let fmEndLine = -1;
+        if (lines[0] && lines[0].trim() === '---') {
+          for (let k = 1; k < lines.length; k++) {
+            if (lines[k].trim() === '---') {
+              fmEndLine = k;
+              break;
+            }
+          }
+        }
+
         const linesToRemove = new Set();
+        const coveredByTaskBlock = new Set();
         const newClosedBlocks = [];
 
         for (let i = 0; i < lines.length; i++) {
+          if (i <= fmEndLine) continue;
           const line = lines[i];
           const taskMatch = line.match(/^-\s+\[([ xX])\]\s+(.+)$/);
           if (!taskMatch) continue;
+
+          // Collect FULL task block: task line + all consecutive non-empty continuation lines
+          let blockEnd = i + 1;
+          while (blockEnd < lines.length) {
+            const t = lines[blockEnd].trim();
+            if (t === '' || t === '---' || /^#{1,6}\s+/.test(t) || /^-\s+\[[ xX]\]/.test(t)) {
+              break;
+            }
+            blockEnd++;
+          }
+          for (let k = i; k < blockEnd; k++) coveredByTaskBlock.add(k);
 
           const stateChar = taskMatch[1];
           const rest = taskMatch[2];
           const boldMatch = rest.match(/\*\*(.+?)\*\*/);
           const titleKey = (boldMatch ? boldMatch[1] : rest).trim().toLowerCase();
-
-          const hasQuote = i + 1 < lines.length && lines[i + 1].trim().startsWith('>');
-          const tagIdx = hasQuote ? i + 2 : i + 1;
-          const hasTagsLine = tagIdx < lines.length && /^\s*#[a-zA-Z0-9_\-\u00C0-\u017F]/.test(lines[tagIdx]);
+          const hasQuote = i + 1 < blockEnd && lines[i + 1].trim().startsWith('>');
 
           if (!isInsideClosed(i)) {
             if (seenBoldTitles.has(titleKey)) {
@@ -813,24 +941,38 @@ function registerEditTools(server) {
                 const diffDays = (targetDate.getTime() - closedMs) / (1000 * 60 * 60 * 24);
                 if (diffDays > 2) {
                   purgedOldClosed.push({ title: titleKey, closedOn: closedDateMatch[1] });
-                  linesToRemove.add(i);
-                  if (hasQuote) linesToRemove.add(i + 1);
-                  if (hasTagsLine) linesToRemove.add(tagIdx);
+                  for (let k = i; k < blockEnd; k++) linesToRemove.add(k);
                 }
               }
             } else {
               movedToClosed.push({ title: titleKey, line: i + 1 });
-              const block = [
-                line.includes('(fermé le') ? line : `${line} (fermé le ${targetISO})`
-              ];
-              if (hasQuote) block.push(lines[i + 1]);
-              if (hasTagsLine) block.push(lines[tagIdx]);
-              newClosedBlocks.push(block.join(eol));
-
-              linesToRemove.add(i);
-              if (hasQuote) linesToRemove.add(i + 1);
-              if (hasTagsLine) linesToRemove.add(tagIdx);
+              const blockLines = lines.slice(i, blockEnd);
+              blockLines[0] = blockLines[0].includes('(fermé le')
+                ? blockLines[0]
+                : `${blockLines[0]} (fermé le ${targetISO})`;
+              newClosedBlocks.push(blockLines.join(eol));
+              for (let k = i; k < blockEnd; k++) linesToRemove.add(k);
             }
+          }
+
+          i = blockEnd - 1;
+        }
+
+        // Flag orphan non-empty lines inside task sections (not headers, not separators, not task blocks)
+        let seenAnySection = false;
+        for (let i = fmEndLine + 1; i < lines.length; i++) {
+          const t = lines[i].trim();
+          if (t === '' || t === '---') continue;
+          if (/^#{1,6}\s+/.test(t)) {
+            seenAnySection = true;
+            continue;
+          }
+          if (seenAnySection && !coveredByTaskBlock.has(i) && !t.startsWith('>')) {
+            formatWarnings.push({
+              line: i + 1,
+              text: t.slice(0, 80),
+              issue: 'Ligne non vide hors de tout bloc de tâche.'
+            });
           }
         }
 
@@ -857,15 +999,15 @@ function registerEditTools(server) {
           }
         }
 
-        if (shouldSetPinOnPlanning) {
-          const currentFm = parseFrontmatter(nextContent);
-          if (!(currentFm.data && currentFm.data.pinned === true)) {
-            nextContent = setFrontmatterFields(nextContent, { pinned: true });
-          }
+        let frontMatterSynced = false;
+        if (shouldWriteFrontMatterPin) {
+          nextContent = setFrontmatterFields(nextContent, { pinned: true });
+          frontMatterSynced = true;
         }
 
         const renamed = !activeNote.isNew && activeNote.filename !== desiredFilename;
         const diff = createUnifiedDiff(desiredFilename, activeNote.isNew ? '' : activeNote.content, nextContent);
+        const pendingDirectives = parseNoteMetadata(nextContent).agentDirectives;
 
         if (!dryRun) {
           const dst = resolveSafePath(ctx.inboxDir, desiredFilename);
@@ -876,7 +1018,7 @@ function registerEditTools(server) {
           if (renamed) {
             fs.unlinkSync(path.join(ctx.inboxDir, activeNote.filename));
           }
-          if (shouldSetPinOnPlanning) {
+          if (shouldPinNative) {
             const cfg = loadConfig();
             if (cfg.pinnedNoteFilename !== desiredFilename) {
               cfg.pinnedNoteFilename = desiredFilename;
@@ -895,10 +1037,12 @@ function registerEditTools(server) {
           titleUpdated,
           pinDecision,
           pinnedNote,
+          frontMatterSynced,
           movedToClosed,
           purgedOldClosed,
           duplicates,
           formatWarnings,
+          pendingDirectives,
           diff
         });
       } catch (err) {

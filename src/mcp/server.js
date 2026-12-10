@@ -305,6 +305,7 @@ function createServer() {
           relativePath: safeRel,
           fullPath,
           ...meta,
+          directives: meta.agentDirectives,
           pinned: isPinned,
           inProgress: isInProgress,
           updatedAt: new Date(stat.mtimeMs).toISOString(),
@@ -399,6 +400,7 @@ function createServer() {
               relativePath: file.relativePath,
               tags: fileTags,
               openTodos: meta.openTodos,
+              directives: meta.agentDirectives,
               updatedAt: new Date(file.updatedAt).toISOString(),
               snippets
             });

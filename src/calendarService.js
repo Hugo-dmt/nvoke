@@ -95,6 +95,20 @@ async function fetchCalendarData(url, forceRefresh = false) {
   }
 }
 
+function extractAttendees(ev) {
+  if (!ev || !ev.attendee) return [];
+  const list = Array.isArray(ev.attendee) ? ev.attendee : [ev.attendee];
+  return list
+    .map((att) => {
+      if (typeof att === 'string') return att.replace(/^mailto:/i, '').trim();
+      const name = att.params && att.params.CN ? String(att.params.CN).trim() : '';
+      const email = att.val ? String(att.val).replace(/^mailto:/i, '').trim() : '';
+      if (name && email && name !== email) return `${name} <${email}>`;
+      return name || email;
+    })
+    .filter(Boolean);
+}
+
 /**
  * Teste la connexion au calendrier et renvoie des métriques
  */
@@ -184,6 +198,7 @@ function getOrBuildParsedMeetings(data, url, excludedTerms, forceRefresh) {
     const summary = ev.summary.trim();
     const tag = slugifyTag(summary);
     const location = ev.location ? ev.location.trim() : '';
+    const attendees = extractAttendees(ev);
 
     const normSum = normalizeSearchText(summary);
     const normSumCompact = normSum.replace(/[^a-z0-9]/g, '');
@@ -219,6 +234,7 @@ function getOrBuildParsedMeetings(data, url, excludedTerms, forceRefresh) {
           start: occDate,
           end: occEnd,
           location,
+          attendees,
           isToday,
           isCurrent,
           timeLabel: TIME_FORMATTER.format(occDate),
@@ -246,6 +262,7 @@ function getOrBuildParsedMeetings(data, url, excludedTerms, forceRefresh) {
         start: ev.start,
         end: ev.end || new Date(ev.start.getTime() + 3600000),
         location,
+        attendees,
         isToday,
         isCurrent,
         timeLabel: TIME_FORMATTER.format(ev.start),
@@ -363,9 +380,65 @@ async function getMeetings({ url, excludedTerms = 'NOTO2A', query = '', forceRef
   return { today, week, matches };
 }
 
+async function getMeetingsInRange({ url, excludedTerms = '', from, to, query = '' }) {
+  const data = await fetchCalendarData(url);
+  if (!data) return [];
+
+  const fromDate = from ? new Date(from) : new Date(Date.now() - 7 * 86400000);
+  const toDate = to ? new Date(to) : new Date(Date.now() + 7 * 86400000);
+  const parsedTerms = parseExcludedTerms(excludedTerms);
+  const normQuery = normalizeSearchText(query);
+  const results = [];
+
+  for (const k in data) {
+    const ev = data[k];
+    if (ev.type !== 'VEVENT' || !ev.summary) continue;
+    if (isExcluded(ev.summary, parsedTerms)) continue;
+
+    const summary = ev.summary.trim();
+    if (normQuery && !normalizeSearchText(summary).includes(normQuery)) continue;
+
+    const tag = slugifyTag(summary);
+    const location = ev.location ? ev.location.trim() : '';
+    const attendees = extractAttendees(ev);
+
+    if (ev.rrule) {
+      const occs = ev.rrule.between(fromDate, toDate, true);
+      const durationMs = (ev.end && ev.start) ? (ev.end.getTime() - ev.start.getTime()) : 3600000;
+      for (const occDate of occs) {
+        results.push({
+          title: summary,
+          tag,
+          start: occDate,
+          end: new Date(occDate.getTime() + durationMs),
+          location,
+          attendees,
+          timeLabel: TIME_FORMATTER.format(occDate),
+          dateLabel: DATE_FORMATTER.format(occDate)
+        });
+      }
+    } else if (ev.start && ev.start >= fromDate && ev.start <= toDate) {
+      results.push({
+        title: summary,
+        tag,
+        start: ev.start,
+        end: ev.end || new Date(ev.start.getTime() + 3600000),
+        location,
+        attendees,
+        timeLabel: TIME_FORMATTER.format(ev.start),
+        dateLabel: DATE_FORMATTER.format(ev.start)
+      });
+    }
+  }
+
+  results.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+  return results;
+}
+
 module.exports = {
   slugifyTag,
   isExcluded,
   testCalendarUrl,
-  getMeetings
+  getMeetings,
+  getMeetingsInRange
 };
