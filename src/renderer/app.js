@@ -50,10 +50,12 @@ import {
   loadNotesList,
   renderFilteredNotes,
   setViewCallbacks,
+  toggleInProgressNote,
   togglePinNote,
   toggleTodoChecked,
   updateActiveTagsPreview,
   updateCardSelectionVisual,
+  updateEditorTitleStateButtons,
   updatePinnedTabVisual,
   updateTagChipsActive,
   updateTodoSelectionVisual,
@@ -155,6 +157,10 @@ async function triggerSaveNow(oldFilename = null) {
         await window.api.updateConfig({ pinnedNoteFilename: null });
         updatePinnedTabVisual();
       }
+      if (state.appConfig && Array.isArray(state.appConfig.inProgressNoteFilenames) && state.appConfig.inProgressNoteFilenames.includes(deletedFilename)) {
+        state.appConfig.inProgressNoteFilenames = state.appConfig.inProgressNoteFilenames.filter(f => f !== deletedFilename);
+        await window.api.updateConfig({ inProgressNoteFilenames: state.appConfig.inProgressNoteFilenames });
+      }
       if (dom.notesCountBadge) dom.notesCountBadge.textContent = state.allNotes.length;
       state.allTodos = extractTodosFromAllNotes();
       updateTodosCountBadges();
@@ -233,6 +239,11 @@ async function triggerSaveNow(oldFilename = null) {
       await window.api.updateConfig({ pinnedNoteFilename: saved.filename });
       updatePinnedTabVisual();
     }
+    if (oldFilename && state.appConfig && Array.isArray(state.appConfig.inProgressNoteFilenames) && state.appConfig.inProgressNoteFilenames.includes(oldFilename) && saved.filename !== oldFilename) {
+      state.appConfig.inProgressNoteFilenames = state.appConfig.inProgressNoteFilenames.map(f => (f === oldFilename ? saved.filename : f));
+      await window.api.updateConfig({ inProgressNoteFilenames: state.appConfig.inProgressNoteFilenames });
+    }
+    updateEditorTitleStateButtons();
     state.allTodos = extractTodosFromAllNotes();
     updateTodosCountBadges();
   } catch (err) {
@@ -431,6 +442,10 @@ async function deleteNote(filename, event) {
     state.appConfig.pinnedNoteFilename = null;
     await window.api.updateConfig({ pinnedNoteFilename: null });
     updatePinnedTabVisual();
+  }
+  if (state.appConfig && Array.isArray(state.appConfig.inProgressNoteFilenames) && state.appConfig.inProgressNoteFilenames.includes(filename)) {
+    state.appConfig.inProgressNoteFilenames = state.appConfig.inProgressNoteFilenames.filter(f => f !== filename);
+    await window.api.updateConfig({ inProgressNoteFilenames: state.appConfig.inProgressNoteFilenames });
   }
   if (state.activeNote.filename === filename) {
     resetEditorToFreshNote(true);
@@ -1012,6 +1027,28 @@ if (dom.tabUnpinBtn) {
   dom.tabUnpinBtn.addEventListener('click', handleUnpin);
   dom.tabUnpinBtn.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') handleUnpin(e);
+  });
+}
+
+// Note Title Bar State Buttons (In Progress & Pin)
+if (dom.noteTitleProgressBtn) {
+  dom.noteTitleProgressBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!state.activeNote.filename) {
+      await commitTitleChangeAndSave();
+    }
+    if (!state.activeNote.filename) return;
+    await toggleInProgressNote({ filename: state.activeNote.filename }, e);
+  });
+}
+if (dom.noteTitlePinBtn) {
+  dom.noteTitlePinBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!state.activeNote.filename) {
+      await commitTitleChangeAndSave();
+    }
+    if (!state.activeNote.filename) return;
+    await togglePinNote({ filename: state.activeNote.filename }, e);
   });
 }
 dom.newNoteBtn.addEventListener('click', () => createNewNote());

@@ -3,197 +3,68 @@
 
 const fs = require('fs');
 const path = require('path');
-const { pathToFileURL } = require('url');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const { z } = require('zod');
 
 const pkg = require('../../package.json');
-const { loadConfig, ensureDirSync } = require('../config');
-const { NotesService, extractTags, extractImageFilenames, formatDateId } = require('../notesService');
-const { getMeetings } = require('../calendarService');
+const { extractTags, formatDateId } = require('../notesService');
+const { getMeetings, getMeetingsInRange } = require('../calendarService');
 const { SETUP_NVOKE_PROMPT } = require('./mcpService');
+const {
+  ALL_SCOPES,
+  getWorkspaceContext,
+  getScopeDir,
+  resolveSafePath,
+  parseNoteMetadata,
+  walkMarkdownFiles,
+  jsonResult,
+  errorResult,
+  ensureDirSync
+} = require('./utils');
+const { registerEditTools } = require('./editTools');
+const { registerQueryTools } = require('./queryTools');
+const { registerWorkflowTools } = require('./workflowTools');
 
-const ALL_SCOPES = ['inbox', 'topics', 'meetings', 'context', 'archive'];
-
-function getWorkspaceContext() {
-  const config = loadConfig();
-  const inboxDir = config.notesDir;
-  const vaultDir = config.isObsidianIntegration && config.obsidianVaultDir
-    ? config.obsidianVaultDir
-    : path.dirname(inboxDir);
-
-  const topicsFolder = config.obsidianProjectsFolder || 'topics';
-  const meetingsFolder = config.obsidianMeetingsFolder || 'meetings';
-  const contextFolder = config.obsidianContextFolder || 'context';
-  const artifactsFolder = config.obsidianArtifactsFolder || 'artefacts';
-  const archiveFolder = config.obsidianArchivesFolder || 'archive';
-
-  const topicsDir = path.join(vaultDir, topicsFolder);
-  const meetingsDir = path.join(vaultDir, meetingsFolder);
-  const contextDir = path.join(vaultDir, contextFolder);
-  const artifactsDir = path.join(vaultDir, artifactsFolder);
-  const archiveDir = path.join(vaultDir, archiveFolder);
-
-  return {
-    config,
-    inboxDir,
-    vaultDir,
-    topicsDir,
-    meetingsDir,
-    contextDir,
-    artifactsDir,
-    archiveDir,
-    notesService: new NotesService(inboxDir)
-  };
-}
-
-function getScopeDir(ctx, scope) {
-  if (scope === 'inbox') return ctx.inboxDir;
-  if (scope === 'topics') return ctx.topicsDir;
-  if (scope === 'meetings') return ctx.meetingsDir;
-  if (scope === 'context') return ctx.contextDir;
-  if (scope === 'archive') return ctx.archiveDir;
-  throw new Error(`Scope invalide: ${scope}`);
-}
-
-function resolveSafePath(rootDir, relativePath) {
-  const cleaned = String(relativePath || '').trim().replace(/\\/g, '/');
-  if (!cleaned) {
-    throw new Error('Chemin de fichier vide.');
-  }
-  const withExt = cleaned.endsWith('.md') ? cleaned : `${cleaned}.md`;
-  const resolvedRoot = path.resolve(rootDir);
-  const resolvedTarget = path.resolve(resolvedRoot, withExt);
-
-  const rel = path.relative(resolvedRoot, resolvedTarget);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`Chemin hors du répertoire autorisé: ${relativePath}`);
-  }
-  return { fullPath: resolvedTarget, relativePath: rel.replace(/\\/g, '/') };
-}
-
-function resolveSafeArtifactPath(rootDir, relativePath) {
-  const cleaned = String(relativePath || '').trim().replace(/\\/g, '/');
-  if (!cleaned) {
-    throw new Error('Nom de fichier artefact vide.');
-  }
-  const hasExt = path.extname(cleaned).length > 0;
-  const withExt = hasExt ? cleaned : `${cleaned}.html`;
-  const resolvedRoot = path.resolve(rootDir);
-  const resolvedTarget = path.resolve(resolvedRoot, withExt);
-
-  const rel = path.relative(resolvedRoot, resolvedTarget);
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
-    throw new Error(`Chemin artefact hors du répertoire autorisé: ${relativePath}`);
-  }
-  return { fullPath: resolvedTarget, relativePath: rel.replace(/\\/g, '/') };
-}
-
-function parseNoteMetadata(content) {
+function extractMarkdownOutline(content) {
   const lines = String(content || '').split(/\r?\n/);
-  const agentDirectives = [];
-  const openTodos = [];
-  const doneTodos = [];
-
+  const headers = [];
   lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-    if (/^(@agent|\/agent)\b/i.test(trimmed)) {
-      agentDirectives.push({
-        line: idx + 1,
-        text: trimmed
+    const m = line.match(/^(#{1,6})\s+(.+)$/);
+    if (m) {
+      headers.push({
+        level: m[1].length,
+        title: m[2].trim(),
+        header: line.trim(),
+        line: idx + 1
       });
-    }
-    const openMatch = trimmed.match(/^[-*]\s+\[\s\]\s+(.+)$/);
-    if (openMatch) {
-      openTodos.push({ line: idx + 1, text: openMatch[1].trim() });
-    }
-    const doneMatch = trimmed.match(/^[-*]\s+\[[xX]\]\s+(.+)$/);
-    if (doneMatch) {
-      doneTodos.push({ line: idx + 1, text: doneMatch[1].trim() });
     }
   });
-
-  return {
-    tags: extractTags(content),
-    images: extractImageFilenames(content),
-    agentDirectives,
-    openTodos,
-    doneTodos
-  };
+  return headers;
 }
 
-function walkMarkdownFiles(dirPath, rootDir = dirPath) {
-  if (!fs.existsSync(dirPath)) return [];
-  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-  const results = [];
-
-  for (const entry of entries) {
-    const fullPath = path.join(dirPath, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === 'images' || entry.name.startsWith('.')) continue;
-      results.push(...walkMarkdownFiles(fullPath, rootDir));
-    } else if (entry.isFile() && entry.name.endsWith('.md')) {
-      const stat = fs.statSync(fullPath);
-      results.push({
-        relativePath: path.relative(rootDir, fullPath).replace(/\\/g, '/'),
-        fullPath,
-        updatedAt: stat.mtimeMs
-      });
+function extractMarkdownSection(content, sectionQuery) {
+  const lines = String(content || '').split(/\r?\n/);
+  const cleanQuery = String(sectionQuery || '').trim().toLowerCase();
+  const startIdx = lines.findIndex((line) => {
+    const m = line.match(/^(#{1,6})\s+(.+)$/);
+    if (!m) return false;
+    return line.trim().toLowerCase() === cleanQuery || m[2].trim().toLowerCase() === cleanQuery;
+  });
+  if (startIdx === -1) {
+    throw new Error(`Section "${sectionQuery}" introuvable.`);
+  }
+  const levelMatch = lines[startIdx].match(/^(#{1,6})\s+/);
+  const targetLevel = levelMatch ? levelMatch[1].length : 2;
+  let endIdx = lines.length;
+  for (let i = startIdx + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^(#{1,6})\s+/);
+    if (m && m[1].length <= targetLevel) {
+      endIdx = i;
+      break;
     }
   }
-
-  results.sort((a, b) => b.updatedAt - a.updatedAt);
-  return results;
-}
-
-function formatYYMMDD(date = new Date()) {
-  const yy = String(date.getFullYear()).slice(-2);
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yy}${mm}${dd}`;
-}
-
-function formatYYYYMMDD(date = new Date()) {
-  const yyyy = String(date.getFullYear());
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function slugifyMeetingFilename(name) {
-  const clean = String(name || '')
-    .replace(/^\$/, '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9/_-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase();
-  return clean || `reunion-${formatYYMMDD()}`;
-}
-
-function jsonResult(data) {
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify(data, null, 2)
-      }
-    ]
-  };
-}
-
-function errorResult(err) {
-  return {
-    isError: true,
-    content: [
-      {
-        type: 'text',
-        text: `Erreur Nvoke MCP: ${err instanceof Error ? err.message : String(err)}`
-      }
-    ]
-  };
+  return lines.slice(startIdx, endIdx).join('\n');
 }
 
 function createServer() {
@@ -206,7 +77,7 @@ function createServer() {
   server.registerTool(
     'nvoke_get_workspace_info',
     {
-      description: 'Retourne la configuration active de Nvoke (dossiers inbox, topics, meetings, context, archive, calendrier) et le nombre de notes par dossier.',
+      description: 'Retourne la configuration active de Nvoke (dossiers inbox, topics, meetings, context, artefacts, archive, calendrier) et le nombre de notes par dossier.',
       inputSchema: {}
     },
     async () => {
@@ -231,6 +102,8 @@ function createServer() {
           archiveDir: ctx.archiveDir,
           isObsidianIntegration: Boolean(ctx.config.isObsidianIntegration),
           calendarConfigured: Boolean(ctx.config.calendarIcsUrl && ctx.config.calendarIcsUrl.trim()),
+          pinnedNoteFilename: ctx.config.pinnedNoteFilename || null,
+          inProgressNoteFilenames: Array.isArray(ctx.config.inProgressNoteFilenames) ? ctx.config.inProgressNoteFilenames : [],
           counts: {
             inbox: inboxNotes.length,
             topics: topicFiles.length,
@@ -246,32 +119,25 @@ function createServer() {
     }
   );
 
-  // 2. Get Context (profile, people, glossary)
+  // 2. Get Context
   server.registerTool(
     'nvoke_get_context',
     {
       description: 'Lit les fichiers de contexte stable (profile.md, people.md, glossary.md, etc.) en un seul appel pour éviter toute hallucination sur les personnes, sigles et préférences.',
       inputSchema: {
-        files: z.array(z.string()).optional().describe('Liste optionnelle de fichiers précis dans context/ (ex: ["people.md", "glossary.md"]). Par défaut, lit tous les fichiers .md de context/.')
+        files: z.array(z.string()).optional().describe('Liste optionnelle de fichiers précis dans context/. Par défaut, lit tous les fichiers .md de context/.')
       }
     },
     async ({ files }) => {
       try {
         const ctx = getWorkspaceContext();
         if (!fs.existsSync(ctx.contextDir)) {
-          return jsonResult({
-            exists: false,
-            contextDir: ctx.contextDir,
-            files: []
-          });
+          return jsonResult({ exists: false, contextDir: ctx.contextDir, files: [] });
         }
 
         const available = walkMarkdownFiles(ctx.contextDir);
         const selected = files && files.length > 0
-          ? files.map((f) => {
-              const { fullPath, relativePath } = resolveSafePath(ctx.contextDir, f);
-              return { fullPath, relativePath };
-            }).filter((item) => fs.existsSync(item.fullPath))
+          ? files.map((f) => resolveSafePath(ctx.contextDir, f)).filter((item) => fs.existsSync(item.fullPath))
           : available;
 
         const payload = selected.map((item) => ({
@@ -279,12 +145,7 @@ function createServer() {
           content: fs.readFileSync(item.fullPath, 'utf-8')
         }));
 
-        return jsonResult({
-          exists: true,
-          contextDir: ctx.contextDir,
-          count: payload.length,
-          files: payload
-        });
+        return jsonResult({ exists: true, contextDir: ctx.contextDir, count: payload.length, files: payload });
       } catch (err) {
         return errorResult(err);
       }
@@ -321,23 +182,21 @@ function createServer() {
             throw new Error('Le paramètre "target" est requis lorsque mode="patch".');
           }
           const prev = fs.readFileSync(fullPath, 'utf-8');
-          if (!prev.includes(target)) {
+          const firstIdx = prev.indexOf(target);
+          if (firstIdx === -1) {
             throw new Error(`Texte cible introuvable dans ${relativePath}. Vérifie la correspondance exacte.`);
           }
-          nextContent = prev.replace(target, content);
+          if (prev.indexOf(target, firstIdx + target.length) !== -1) {
+            throw new Error(`Le texte cible apparaît plusieurs fois dans ${relativePath}. Fournis un bloc plus précis pour éviter toute ambiguïté.`);
+          }
+          nextContent = prev.slice(0, firstIdx) + content + prev.slice(firstIdx + target.length);
         } else if (exists && mode === 'append') {
           const prev = fs.readFileSync(fullPath, 'utf-8').trimEnd();
           nextContent = prev ? `${prev}\n${content.trim()}\n` : `${content.trim()}\n`;
         }
 
         fs.writeFileSync(fullPath, nextContent, 'utf-8');
-        return jsonResult({
-          success: true,
-          relativePath,
-          fullPath,
-          mode,
-          created: !exists
-        });
+        return jsonResult({ success: true, relativePath, fullPath, mode, created: !exists });
       } catch (err) {
         return errorResult(err);
       }
@@ -348,25 +207,32 @@ function createServer() {
   server.registerTool(
     'nvoke_list_inbox',
     {
-      description: 'Liste les notes du sas Nvoke (inbox) avec leurs #tags, directives @agent, tâches ouvertes/terminées et images liées.',
+      description: 'Liste les notes du sas Nvoke (inbox) avec leurs #tags, directives @agent, tâches ouvertes/terminées (tags par tâche), statuts pinned et inProgress (archivage en pause) et images liées.',
       inputSchema: {
         includeContent: z.boolean().optional().describe('Inclure le texte Markdown complet de chaque note (défaut: false).'),
         onlyWithAgentDirectives: z.boolean().optional().describe('Filtrer uniquement les notes contenant des directives @agent.'),
-        onlyWithOpenTodos: z.boolean().optional().describe('Filtrer uniquement les notes contenant des tâches ouvertes (- [ ]).')
+        onlyWithOpenTodos: z.boolean().optional().describe('Filtrer uniquement les notes contenant des tâches ouvertes (- [ ]).'),
+        onlyPinned: z.boolean().optional().describe('Filtrer uniquement les notes épinglées.'),
+        onlyInProgress: z.boolean().optional().describe('Filtrer uniquement les notes marquées en cours (in progress / archivage en pause).')
       }
     },
-    async ({ includeContent = false, onlyWithAgentDirectives = false, onlyWithOpenTodos = false }) => {
+    async ({ includeContent = false, onlyWithAgentDirectives = false, onlyWithOpenTodos = false, onlyPinned = false, onlyInProgress = false }) => {
       try {
         const ctx = getWorkspaceContext();
         const rawNotes = ctx.notesService.listNotes();
+        const inProgressList = Array.isArray(ctx.config.inProgressNoteFilenames) ? ctx.config.inProgressNoteFilenames : [];
 
         const enriched = rawNotes
           .map((note) => {
             const meta = parseNoteMetadata(note.content);
+            const isPinned = meta.pinned || ctx.config.pinnedNoteFilename === note.filename;
+            const isInProgress = meta.inProgress || inProgressList.includes(note.filename);
             const item = {
               filename: note.filename,
               title: note.title,
               tags: meta.tags,
+              pinned: isPinned,
+              inProgress: isInProgress,
               agentDirectives: meta.agentDirectives,
               openTodos: meta.openTodos,
               doneTodos: meta.doneTodos,
@@ -381,30 +247,31 @@ function createServer() {
           .filter((item) => {
             if (onlyWithAgentDirectives && item.agentDirectives.length === 0) return false;
             if (onlyWithOpenTodos && item.openTodos.length === 0) return false;
+            if (onlyPinned && !item.pinned) return false;
+            if (onlyInProgress && !item.inProgress) return false;
             return true;
           });
 
-        return jsonResult({
-          count: enriched.length,
-          notes: enriched
-        });
+        return jsonResult({ count: enriched.length, notes: enriched });
       } catch (err) {
         return errorResult(err);
       }
     }
   );
 
-  // 5. Read Note
+  // 5. Read Note (with outline, section, pinned, inProgress)
   server.registerTool(
     'nvoke_read_note',
     {
-      description: 'Lit le contenu complet et les métadonnées d\'une note dans inbox, topics, meetings, context ou archive.',
+      description: 'Lit le contenu complet, une section précise ou le plan (outline) d\'une note dans inbox, topics, meetings, context ou archive.',
       inputSchema: {
         scope: z.enum(ALL_SCOPES).describe('Emplacement de la note.'),
-        relativePath: z.string().describe('Nom ou chemin relatif de la note (ex: "20261208_103000.md" ou "refonte/00_flow.md").')
+        relativePath: z.string().describe('Nom ou chemin relatif de la note.'),
+        section: z.string().optional().describe('En-tête exact ou titre de section à extraire uniquement.'),
+        outline: z.boolean().optional().describe('Si true, renvoie uniquement la liste des en-têtes avec numéros de ligne.')
       }
     },
-    async ({ scope, relativePath }) => {
+    async ({ scope, relativePath, section, outline = false }) => {
       try {
         const ctx = getWorkspaceContext();
         const rootDir = getScopeDir(ctx, scope);
@@ -417,14 +284,32 @@ function createServer() {
         const content = fs.readFileSync(fullPath, 'utf-8');
         const stat = fs.statSync(fullPath);
         const meta = parseNoteMetadata(content);
+        const isPinned = meta.pinned || (scope === 'inbox' && ctx.config.pinnedNoteFilename === safeRel);
+        const inProgressList = Array.isArray(ctx.config.inProgressNoteFilenames) ? ctx.config.inProgressNoteFilenames : [];
+        const isInProgress = meta.inProgress || (scope === 'inbox' && inProgressList.includes(safeRel));
 
+        if (outline) {
+          return jsonResult({
+            scope,
+            relativePath: safeRel,
+            pinned: isPinned,
+            inProgress: isInProgress,
+            updatedAt: new Date(stat.mtimeMs).toISOString(),
+            outline: extractMarkdownOutline(content)
+          });
+        }
+
+        const returnedContent = section ? extractMarkdownSection(content, section) : content;
         return jsonResult({
           scope,
           relativePath: safeRel,
           fullPath,
-          updatedAt: new Date(stat.mtimeMs).toISOString(),
           ...meta,
-          content
+          pinned: isPinned,
+          inProgress: isInProgress,
+          updatedAt: new Date(stat.mtimeMs).toISOString(),
+          section: section || null,
+          content: returnedContent
         });
       } catch (err) {
         return errorResult(err);
@@ -432,23 +317,27 @@ function createServer() {
     }
   );
 
-  // 6. Search across Second Brain
+  // 6. Search (with modifiedSince, inSection, parent header, task tags)
   server.registerTool(
     'nvoke_search',
     {
-      description: 'Recherche par mot-clé et/ou #tag dans le sas Nvoke, topics, meetings, context et archive.',
+      description: 'Recherche par mot-clé et/ou #tag dans inbox, topics, meetings, context et archive (avec filtres modifiedSince et inSection).',
       inputSchema: {
         query: z.string().optional().describe('Texte à rechercher (insensible à la casse).'),
         tags: z.array(z.string()).optional().describe('Liste de tags à filtrer (avec ou sans #).'),
-        scopes: z.array(z.enum(ALL_SCOPES)).optional().describe('Périmètres à scanner (défaut: inbox, topics, meetings, context). Ajoute "archive" pour la recherche historique.'),
+        scopes: z.array(z.enum(ALL_SCOPES)).optional().describe('Périmètres à scanner (défaut: inbox, topics, meetings, context).'),
+        modifiedSince: z.string().optional().describe('Filtrer les notes modifiées depuis cette date (ISO ou YYYY-MM-DD).'),
+        inSection: z.string().optional().describe('Restreindre la recherche aux lignes sous cette section (ex: "Surveillances en cours").'),
         limit: z.number().int().min(1).max(100).optional().describe('Nombre max de fichiers retournés (défaut: 25).')
       }
     },
-    async ({ query = '', tags = [], scopes = ['inbox', 'topics', 'meetings', 'context'], limit = 25 }) => {
+    async ({ query = '', tags = [], scopes = ['inbox', 'topics', 'meetings', 'context'], modifiedSince, inSection, limit = 25 }) => {
       try {
         const ctx = getWorkspaceContext();
         const normalizedQuery = query.trim().toLowerCase();
         const normalizedTags = tags.map((t) => t.replace(/^#/, '').toLowerCase()).filter(Boolean);
+        const normSectionFilter = inSection ? inSection.trim().toLowerCase() : '';
+        const sinceMs = modifiedSince ? new Date(modifiedSince).getTime() : NaN;
         const matches = [];
 
         for (const scope of scopes) {
@@ -456,8 +345,11 @@ function createServer() {
           const files = walkMarkdownFiles(rootDir);
 
           for (const file of files) {
+            if (!Number.isNaN(sinceMs) && file.updatedAt < sinceMs) continue;
+
             const content = fs.readFileSync(file.fullPath, 'utf-8');
-            const fileTags = extractTags(content);
+            const meta = parseNoteMetadata(content);
+            const fileTags = meta.tags;
 
             if (normalizedTags.length > 0 && !normalizedTags.every((t) => fileTags.includes(t))) {
               continue;
@@ -465,22 +357,48 @@ function createServer() {
 
             const lines = content.split(/\r?\n/);
             const snippets = [];
-            if (normalizedQuery) {
-              const titleMatches = file.relativePath.toLowerCase().includes(normalizedQuery);
-              lines.forEach((line, idx) => {
-                if (line.toLowerCase().includes(normalizedQuery) && snippets.length < 5) {
-                  snippets.push({ line: idx + 1, text: line.trim() });
+            let currentHeader = '';
+            let currentHeaderLevel = 0;
+            let inTargetSection = !normSectionFilter;
+
+            lines.forEach((line, idx) => {
+              const hMatch = line.match(/^(#{1,6})\s+(.+)$/);
+              if (hMatch) {
+                const lvl = hMatch[1].length;
+                const title = hMatch[2].trim();
+                currentHeader = line.trim();
+                currentHeaderLevel = lvl;
+                if (normSectionFilter) {
+                  if (title.toLowerCase().includes(normSectionFilter)) {
+                    inTargetSection = true;
+                  } else if (inTargetSection && lvl <= currentHeaderLevel) {
+                    inTargetSection = false;
+                  }
                 }
-              });
-              if (!titleMatches && snippets.length === 0) {
-                continue;
               }
+
+              if (!inTargetSection) return;
+              if (normalizedQuery && line.toLowerCase().includes(normalizedQuery) && snippets.length < 5) {
+                snippets.push({
+                  line: idx + 1,
+                  section: currentHeader || null,
+                  text: line.trim()
+                });
+              }
+            });
+
+            if (normalizedQuery) {
+              const titleMatches = !normSectionFilter && file.relativePath.toLowerCase().includes(normalizedQuery);
+              if (!titleMatches && snippets.length === 0) continue;
+            } else if (normSectionFilter && !content.toLowerCase().includes(normSectionFilter)) {
+              continue;
             }
 
             matches.push({
               scope,
               relativePath: file.relativePath,
               tags: fileTags,
+              openTodos: meta.openTodos,
               updatedAt: new Date(file.updatedAt).toISOString(),
               snippets
             });
@@ -490,26 +408,25 @@ function createServer() {
           if (matches.length >= limit) break;
         }
 
-        return jsonResult({
-          count: matches.length,
-          matches
-        });
+        return jsonResult({ count: matches.length, matches });
       } catch (err) {
         return errorResult(err);
       }
     }
   );
 
-  // 7. Get Calendar Agenda
+  // 7. Get Calendar Agenda (with from/to range & attendees)
   server.registerTool(
     'nvoke_get_agenda',
     {
-      description: 'Récupère les réunions du jour et de la semaine depuis le calendrier Outlook (.ics) configuré dans Nvoke.',
+      description: 'Récupère les réunions du calendrier Outlook (.ics) configuré dans Nvoke (aujourd\'hui/semaine ou plage personnalisée from/to, avec participants si disponibles).',
       inputSchema: {
-        searchQuery: z.string().optional().describe('Filtre optionnel sur le titre des réunions.')
+        searchQuery: z.string().optional().describe('Filtre optionnel sur le titre des réunions.'),
+        from: z.string().optional().describe('Date de début ISO (ex: "2026-12-01") pour récupérer le passé ou une plage précise.'),
+        to: z.string().optional().describe('Date de fin ISO (ex: "2026-12-15").')
       }
     },
-    async ({ searchQuery = '' }) => {
+    async ({ searchQuery = '', from, to }) => {
       try {
         const ctx = getWorkspaceContext();
         const { calendarIcsUrl, calendarExcludedTerms } = ctx.config;
@@ -524,15 +441,28 @@ function createServer() {
           });
         }
 
+        if (from || to) {
+          const events = await getMeetingsInRange({
+            url: calendarIcsUrl,
+            excludedTerms: calendarExcludedTerms,
+            from,
+            to,
+            query: searchQuery
+          });
+          return jsonResult({
+            configured: true,
+            range: { from: from || null, to: to || null },
+            count: events.length,
+            events
+          });
+        }
+
         const result = await getMeetings({
           url: calendarIcsUrl,
           excludedTerms: calendarExcludedTerms,
           query: searchQuery
         });
-        return jsonResult({
-          configured: true,
-          ...result
-        });
+        return jsonResult({ configured: true, ...result });
       } catch (err) {
         return errorResult(err);
       }
@@ -547,15 +477,25 @@ function createServer() {
       inputSchema: {
         title: z.string().optional().describe('Nom de fichier souhaité sans extension (défaut: note_YYYYMMDD_HHMMSS).'),
         content: z.string().describe('Contenu Markdown de la note.'),
-        tags: z.array(z.string()).optional().describe('Tags à ajouter en bas de note si non présents (ex: ["projet", "todo"]).')
+        tags: z.array(z.string()).optional().describe('Tags à ajouter en bas de note si non présents.'),
+        force: z.boolean().optional().describe('Requis si le nom cible correspond à une note épinglée existante (défaut: false).')
       }
     },
-    async ({ title, content, tags = [] }) => {
+    async ({ title, content, tags = [], force = false }) => {
       try {
         const ctx = getWorkspaceContext();
         const desiredFilename = title && title.trim()
           ? `${title.trim().replace(/[<>:"/\\|?*]/g, '_')}.md`
           : `note_${formatDateId()}.md`;
+
+        const existingNote = ctx.notesService.getNote(desiredFilename);
+        if (existingNote && !force) {
+          const existingMeta = parseNoteMetadata(existingNote.content);
+          const isPinned = existingMeta.pinned || ctx.config.pinnedNoteFilename === existingNote.filename;
+          if (isPinned) {
+            throw new Error(`La note "${existingNote.filename}" est épinglée. Utilise nvoke_update_note ou passe force=true.`);
+          }
+        }
 
         let finalContent = content || '';
         const existingTags = new Set(extractTags(finalContent));
@@ -581,235 +521,10 @@ function createServer() {
     }
   );
 
-  // 9. Upsert Topic Note
-  server.registerTool(
-    'nvoke_upsert_topic',
-    {
-      description: 'Crée ou enrichit une fiche projet/thématique dans le dossier topics (ex: topics/refonte-site.md).',
-      inputSchema: {
-        relativePath: z.string().describe('Chemin relatif dans le dossier topics (ex: "refonte-site.md" ou "MonProjet/00_flow.md").'),
-        content: z.string().describe('Contenu Markdown à insérer ou écrire.'),
-        mode: z.enum(['append', 'prepend', 'create', 'replace']).optional().describe('Mode d\'écriture (défaut: append).'),
-        sectionHeader: z.string().optional().describe('En-tête Markdown optionnel ajouté avant le contenu (ex: "## 2026-12-08 - Décisions").')
-      }
-    },
-    async ({ relativePath, content, mode = 'append', sectionHeader }) => {
-      try {
-        const ctx = getWorkspaceContext();
-        ensureDirSync(ctx.topicsDir);
-        const { fullPath, relativePath: safeRel } = resolveSafePath(ctx.topicsDir, relativePath);
-        ensureDirSync(path.dirname(fullPath));
-
-        const exists = fs.existsSync(fullPath);
-        if (mode === 'create' && exists) {
-          throw new Error(`La fiche existe déjà (mode=create): ${safeRel}`);
-        }
-
-        const block = sectionHeader
-          ? `${sectionHeader.trim()}\n\n${content.trim()}\n`
-          : `${content.trim()}\n`;
-
-        let nextContent = block;
-        if (exists && mode === 'append') {
-          const prev = fs.readFileSync(fullPath, 'utf-8').trimEnd();
-          nextContent = prev ? `${prev}\n\n${block}` : block;
-        } else if (exists && mode === 'prepend') {
-          const prev = fs.readFileSync(fullPath, 'utf-8').trimStart();
-          nextContent = prev ? `${block}\n${prev}` : block;
-        }
-
-        fs.writeFileSync(fullPath, nextContent, 'utf-8');
-        return jsonResult({
-          success: true,
-          relativePath: safeRel,
-          fullPath,
-          mode,
-          created: !exists
-        });
-      } catch (err) {
-        return errorResult(err);
-      }
-    }
-  );
-
-  // 10. Upsert Meeting Log
-  server.registerTool(
-    'nvoke_upsert_meeting',
-    {
-      description: 'Ajoute une entrée datée dans le journal continu d\'une réunion sous meetings/ (idéal pour les tags $Reunion).',
-      inputSchema: {
-        meetingName: z.string().describe('Nom de la réunion ou tag $Reunion (ex: "$Weekly_Equipe" ou "1on1-marie").'),
-        content: z.string().describe('Compte-rendu, décisions et actions de la séance.'),
-        date: z.string().optional().describe('Date de la séance au format YYYY-MM-DD (défaut: aujourd\'hui).'),
-        position: z.enum(['top', 'bottom']).optional().describe('Insérer la nouvelle séance en haut (top, défaut) ou en bas (bottom) du journal.')
-      }
-    },
-    async ({ meetingName, content, date, position = 'top' }) => {
-      try {
-        const ctx = getWorkspaceContext();
-        ensureDirSync(ctx.meetingsDir);
-
-        const slug = slugifyMeetingFilename(meetingName);
-        const { fullPath, relativePath } = resolveSafePath(ctx.meetingsDir, `${slug}.md`);
-        ensureDirSync(path.dirname(fullPath));
-
-        const entryDate = (date && date.trim()) || formatYYYYMMDD();
-        const entryBlock = `## ${entryDate}\n\n${content.trim()}\n`;
-        const cleanTitle = meetingName.replace(/^\$/, '').replace(/_/g, ' ').trim();
-
-        const exists = fs.existsSync(fullPath);
-        let nextContent;
-
-        if (!exists) {
-          nextContent = `# ${cleanTitle}\n\n${entryBlock}`;
-        } else {
-          const prev = fs.readFileSync(fullPath, 'utf-8');
-          if (position === 'bottom') {
-            nextContent = `${prev.trimEnd()}\n\n---\n\n${entryBlock}`;
-          } else {
-            // Insert right after the H1 title if present
-            const h1Match = prev.match(/^(# .+\r?\n\r?\n?)/);
-            if (h1Match) {
-              const header = h1Match[1].trimEnd();
-              const rest = prev.slice(h1Match[1].length).trimStart();
-              nextContent = rest
-                ? `${header}\n\n${entryBlock}\n---\n\n${rest}`
-                : `${header}\n\n${entryBlock}`;
-            } else {
-              nextContent = `${entryBlock}\n---\n\n${prev.trimStart()}`;
-            }
-          }
-        }
-
-        fs.writeFileSync(fullPath, nextContent, 'utf-8');
-        return jsonResult({
-          success: true,
-          relativePath,
-          fullPath,
-          date: entryDate,
-          created: !exists
-        });
-      } catch (err) {
-        return errorResult(err);
-      }
-    }
-  );
-
-  // 11. Archive Notes
-  server.registerTool(
-    'nvoke_archive_notes',
-    {
-      description: 'Archive une ou plusieurs notes du sas Nvoke en les fusionnant dans le fichier d\'archive quotidien (YYMMDD_nvoke.md) et en les retirant du sas.',
-      inputSchema: {
-        filenames: z.array(z.string()).min(1).describe('Noms des fichiers du sas à archiver.'),
-        targetArchiveFilename: z.string().optional().describe('Nom du fichier d\'archive (défaut: YYMMDD_nvoke.md).')
-      }
-    },
-    async ({ filenames, targetArchiveFilename }) => {
-      try {
-        const ctx = getWorkspaceContext();
-        ensureDirSync(ctx.archiveDir);
-
-        const archiveName = targetArchiveFilename && targetArchiveFilename.trim()
-          ? targetArchiveFilename.trim()
-          : `${formatYYMMDD()}_nvoke.md`;
-
-        const { fullPath: archivePath, relativePath: safeArchiveRel } = resolveSafePath(ctx.archiveDir, archiveName);
-        ensureDirSync(path.dirname(archivePath));
-
-        const chunks = [];
-        const archived = [];
-        const missing = [];
-
-        for (const filename of filenames) {
-          const note = ctx.notesService.getNote(filename);
-          if (!note) {
-            missing.push(filename);
-            continue;
-          }
-
-          // Preserve referenced images in archive/images before deleting inbox note
-          if (note.content) {
-            const imgs = extractImageFilenames(note.content);
-            if (imgs.length > 0) {
-              const srcImagesDir = ctx.notesService.getImagesDir();
-              const dstImagesDir = path.join(path.dirname(archivePath), 'images');
-              ensureDirSync(dstImagesDir);
-              for (const img of imgs) {
-                const srcImg = path.join(srcImagesDir, path.basename(img));
-                const dstImg = path.join(dstImagesDir, path.basename(img));
-                if (fs.existsSync(srcImg) && !fs.existsSync(dstImg)) {
-                  fs.copyFileSync(srcImg, dstImg);
-                }
-              }
-            }
-          }
-
-          chunks.push(`### ${note.title}\n\n${(note.content || '').trim()}`);
-          archived.push(note.filename);
-        }
-
-        if (chunks.length > 0) {
-          const existing = fs.existsSync(archivePath)
-            ? fs.readFileSync(archivePath, 'utf-8').trimEnd()
-            : `# Archives Nvoke - ${formatYYMMDD()}`;
-
-          const merged = `${existing}\n\n---\n\n${chunks.join('\n\n---\n\n')}\n`;
-          fs.writeFileSync(archivePath, merged, 'utf-8');
-
-          for (const filename of archived) {
-            ctx.notesService.deleteNote(filename);
-          }
-        }
-
-        return jsonResult({
-          archiveFile: safeArchiveRel,
-          archived,
-          missing
-        });
-      } catch (err) {
-        return errorResult(err);
-      }
-    }
-  );
-
-  // 12. Save Artifact (HTML dashboard, reports, etc.)
-  server.registerTool(
-    'nvoke_save_artifact',
-    {
-      description: 'Enregistre un artefact (dashboard HTML journalier "daily_dashboard.html", rapport, synthèse...) dans le dossier artefacts/ de Nvoke et retourne l\'URL file:/// et le chemin local à ouvrir dans le navigateur.',
-      inputSchema: {
-        filename: z.string().describe('Nom du fichier dans artefacts/ (ex: "daily_dashboard.html" ou "rapport_q4.html"). Extension .html ajoutée automatiquement si omise.'),
-        content: z.string().describe('Contenu complet de l\'artefact (HTML autonome, Markdown, SVG, etc.).'),
-        overwrite: z.boolean().optional().describe('Écraser le fichier s\'il existe déjà (défaut: true, idéal pour daily_dashboard.html).')
-      }
-    },
-    async ({ filename, content, overwrite = true }) => {
-      try {
-        const ctx = getWorkspaceContext();
-        ensureDirSync(ctx.artifactsDir);
-        const { fullPath, relativePath } = resolveSafeArtifactPath(ctx.artifactsDir, filename);
-        ensureDirSync(path.dirname(fullPath));
-
-        if (!overwrite && fs.existsSync(fullPath)) {
-          throw new Error(`L'artefact existe déjà (overwrite=false): ${relativePath}`);
-        }
-
-        fs.writeFileSync(fullPath, String(content || ''), 'utf-8');
-        const fileUrl = pathToFileURL(fullPath).href;
-
-        return jsonResult({
-          saved: true,
-          relativePath,
-          fullPath,
-          fileUrl,
-          browserHint: `Ouvre cette URL dans ton navigateur : ${fileUrl}`
-        });
-      } catch (err) {
-        return errorResult(err);
-      }
-    }
-  );
+  // Register modular tool groups (Upgrades 1-11)
+  registerEditTools(server);
+  registerQueryTools(server);
+  registerWorkflowTools(server);
 
   // Prompts MCP intégrés
   server.registerPrompt(
@@ -819,15 +534,7 @@ function createServer() {
       argsSchema: {}
     },
     () => ({
-      messages: [
-        {
-          role: 'user',
-          content: {
-            type: 'text',
-            text: SETUP_NVOKE_PROMPT
-          }
-        }
-      ]
+      messages: [{ role: 'user', content: { type: 'text', text: SETUP_NVOKE_PROMPT } }]
     })
   );
 
@@ -848,27 +555,26 @@ function createServer() {
             text: `${sujet ? `Prépare mon point / ma réunion ou recherche l'historique sur : "${sujet}".` : 'Génère mon briefing et mon dashboard de la journée.'}
 
 Protocole d'exécution via les outils MCP Nvoke :
-1. **Charge mon contexte** : appelle \`nvoke_get_context\` pour lire \`profile.md\` (mon rôle, mes outils connectés, mes préférences de ton/format), \`people.md\` et \`glossary.md\`. Si \`profile.md\` est encore vide/template, signale-le brièvement en fin de réponse en proposant le prompt \`setup_nvoke\`.
+1. **Charge mon contexte** : appelle \`nvoke_get_context\` pour lire \`profile.md\`, \`people.md\` et \`glossary.md\`.
 2. **Collecte les données fraîches** :
    - Appelle \`nvoke_get_agenda\` pour les réunions du jour et de la semaine.
    - Appelle \`nvoke_list_inbox\` pour les notes non traitées, directives \`@agent\` et tâches ouvertes (\`- [ ]\`).
+   - Appelle \`nvoke_get_watches\` pour les surveillances en cours dans les topics.
    - Appelle \`nvoke_search\` dans \`topics\` et \`meetings\` (et \`archive\` si besoin d'historique) pour recouper les sujets chauds et décisions passées.
 
 Format de restitution selon le mode :
 - **Mode Programme / Dashboard du jour** (si aucun sujet précis) :
-  - Génère un **dashboard HTML autonome, moderne et lisible** (chronologie des réunions avec 1-2 points chauds par créneau, bloc tâches prioritaires ouvertes, directives \`@agent\` en attente, alertes) et **enregistre-le directement dans \`artefacts/\`** via \`nvoke_save_artifact(filename: "daily_dashboard.html", content: ...)\`.
-  - Dans ta réponse en chat : donne un résumé incisif de la journée ET **affiche clairement l'URL \`file:///\` (et le chemin local) retournée par \`nvoke_save_artifact\`** pour que l'utilisateur puisse l'ouvrir directement dans son navigateur.
-- **Autres artefacts demandés** : par défaut, tout rapport, dashboard ou livrable HTML/visuel demandé par l'utilisateur doit être enregistré dans le dossier \`artefacts/\` via \`nvoke_save_artifact\` en indiquant l'URL à ouvrir dans le navigateur.
+  - Appelle \`nvoke_get_dashboard_template\` pour partir du **gabarit officiel par défaut**.
+  - Remplis-le avec la note « Planning du jour », l'agenda, les surveillances (et la carte Asana uniquement si des données Asana sont disponibles dans cette session).
+  - Enregistre-le dans \`artefacts/daily_dashboard.html\` via \`nvoke_save_artifact\` et affiche clairement l'URL \`file:///\` à ouvrir dans le navigateur + un résumé incisif dans le chat.
 - **Mode Préparation de réunion** (si un sujet/point précis est demandé) :
   - Restitue une feuille de route tactique en **4 blocs** :
-    - 🎯 **Bloc 1 : Top-of-Mind & Jalons clés** (urgences, livrables prêts)
-    - ⚡ **Bloc 2 : Matrice d'arbitrage** (🟢 Ce qui roule pour réassurance vs 🟡 Ce qui coince + question exacte à trancher)
-    - ❓ **Bloc 3 : Les "Must-Ask"** (questions ouvertes indispensables à poser)
-    - 📢 **Bloc 4 : Signaux faibles & Alertes** (risques, charge, vigilance)
+    - 🎯 **Bloc 1 : Top-of-Mind & Jalons clés**
+    - ⚡ **Bloc 2 : Matrice d'arbitrage** (🟢 Ce qui roule vs 🟡 Ce qui coince + question à trancher)
+    - ❓ **Bloc 3 : Les "Must-Ask"**
+    - 📢 **Bloc 4 : Signaux faibles & Alertes**
 
-Règles d'or strictes :
-- **Zéro intuition** : ne jamais inventer un fait, une décision ou un acronyme. Cite systématiquement le fichier source exact et sa date.
-- **Respecte mes préférences** définies dans \`context/profile.md\`.`
+Règles d'or : zéro intuition, cite toujours la source exacte et sa date.`
           }
         }
       ]
@@ -878,7 +584,7 @@ Règles d'or strictes :
   server.registerPrompt(
     'daily_review',
     {
-      description: 'Review quotidienne complète du sas Nvoke : désambiguïsation stricte, traitement des @agent, ventilation topics/meetings/context, gestion des todos et archivage.',
+      description: 'Review quotidienne complète du sas Nvoke : rollover planning, désambiguïsation stricte, @agent, ventilation et archivage sécurisé.',
       argsSchema: {}
     },
     () => ({
@@ -887,36 +593,15 @@ Règles d'or strictes :
           role: 'user',
           content: {
             type: 'text',
-            text: `Lance ma review quotidienne Nvoke en suivant strictement ce protocole en 6 étapes :
-
-1. **Chargement du contexte** :
-   - Appelle \`nvoke_get_context\` (\`profile.md\`, \`people.md\`, \`glossary.md\`) pour connaître mes préférences de collaboration, mes outils connectés, mon annuaire et mon glossaire.
-   - Appelle \`nvoke_list_inbox(includeContent: true)\` pour scanner l'intégralité du sas.
-
-2. **Priorité absolue aux directives \`@agent\`** :
-   - Toute ligne commençant par \`@agent\` ou \`/agent\` est une instruction directe pour toi.
-   - Traite chaque directive \`@agent\` en priorité (réponse, recherche, synthèse ou proposition d'action) avant toute proposition d'archivage.
-
-3. **Protocole strict de désambiguïsation (ZÉRO INTUITION)** :
-   - Croise chaque prénom, nom, sigle, acronyme ou nom de projet rencontré dans l'inbox avec \`context/people.md\`, \`context/glossary.md\` et \`topics/\` (via \`nvoke_search\`).
-   - **Ne devine jamais** la signification d'un sigle inconnu, le rôle d'une personne inconnue ou le projet cible d'une note ambiguë.
-   - Regroupe toutes tes questions de désambiguïsation dans un bloc clair **« ❓ Points à clarifier avant rangement »** et attends mes réponses.
-   - Dès que je clarifie une personne ou un sigle, propose de l'enregistrer durablement dans \`context/people.md\` ou \`context/glossary.md\` via \`nvoke_update_context\`.
-
-4. **Plan de ventilation & Gestion des todos (avant toute écriture)** :
-   - Présente un plan synthétique de ce que tu proposes de faire :
-     - **Réunions (\`$Reunion\`)** → journal continu dans \`meetings/\` via \`nvoke_upsert_meeting\` (entrées datées \`## YYYY-MM-DD\`).
-     - **Projets / Sujets** → fiche dans \`topics/\` via \`nvoke_upsert_topic\`.
-     - **Conventions de nommage** : noms de fichiers/dossiers en ASCII propre sans accents (le contenu des notes garde ses accents normaux).
-     - **Todos (\`- [ ]\`)** : liste le tableau des actions ouvertes et repère celles marquées \`#done\` à passer en \`- [x]\`. Si mes outils dans \`context/profile.md\` incluent un gestionnaire externe (Asana, Jira, etc.), propose les actions correspondantes.
-   - **Attends ma validation explicite** avant de modifier \`topics/\`, \`meetings/\`, \`context/\` ou d'archiver.
-
-5. **Cycle de vie & Archivage propre** :
-   - **Notes contenant encore des tâches ouvertes (\`- [ ]\`)** : NE PAS les archiver/supprimer du sas ; les conserver dans l'inbox (ou proposer de les nettoyer).
-   - **Notes entièrement traitées** (aucun \`- [ ]\` restant, directives \`@agent\` résolues) : appelle \`nvoke_archive_notes\` pour les fusionner dans \`archive/YYMMDD_nvoke.md\` (les images référencées sont préservées automatiquement) et vider le sas.
-
-6. **Synthèse de clôture** :
-   - Termine par un récapitulatif court : arbitrages actés, fiches enrichies, mises à jour de \`context/\`, notes archivées et stock d'actions encore ouvertes.`
+            text: `Lance ma review quotidienne Nvoke en suivant strictement ce protocole :
+1. Appelle \`nvoke_get_context\` (\`profile.md\`, \`people.md\`, \`glossary.md\`) et \`nvoke_list_inbox(includeContent: true)\`.
+2. **Priorité absolue aux directives \`@agent\`** : traite chaque instruction \`@agent\` avant toute proposition d'archivage.
+3. **Désambiguïsation stricte (ZÉRO INTUITION)** : croise prénoms, trigrammes et sigles avec \`people.md\` / \`glossary.md\` (et \`nvoke_resolve_trigram\` pour tout nouveau contact). Regroupe les questions ambiguës dans « ❓ Points à clarifier avant rangement » et attends mes réponses.
+4. **Plan de ventilation & Rollover** :
+   - Propose \`nvoke_planning_rollover\` pour mettre à jour la note « Planning du jour » (jamais archivée).
+   - Propose les mises à jour dans \`meetings/\` (\`nvoke_upsert_meeting\`), \`topics/\` (\`nvoke_upsert_topic\` / \`nvoke_append_enrichment\`) et \`context/\` (\`nvoke_update_context\` mode \`patch\`/\`append\`).
+   - Simule l'archivage avec \`nvoke_archive_notes(dryRun: true)\` sur les notes soldées (sans \`- [ ]\` ouvert).
+5. **Attends ma validation explicite** avant d'exécuter les écritures et \`nvoke_archive_notes(dryRun: false)\`.`
           }
         }
       ]

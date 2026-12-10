@@ -132,6 +132,7 @@ Ce skill régit le rituel de review quotidienne, de synchronisation et de consol
    - *(Optionnel)* : Si un outil de gestion externe (Asana, Todoist, Linear) est utilisé, préparer les tâches correspondantes.
 
 4. **Cycle de Vie & Archivage Quotidien (\`${archives}/\`)** :
+   - **Notes épinglées (\`pinned: true\`) ou en cours (\`inProgress: true\` / sablier)** : Consulter leur contenu si utile pendant la review, mais **ne jamais les archiver ni les supprimer** du sas (archivage en pause).
    - **Notes avec \`- [ ]\` ouverts restants** : Conserver dans \`${nvoke}/\` (nettoyée et reformatée).
    - **Notes entièrement traitées (tous les todos résolus ou pas de todos)** :
      - Si des images locales sont référencées (\`nvoke/images/\`), les conserver dans le coffre.
@@ -156,7 +157,7 @@ Ce skill régit le rituel de review quotidienne, de synchronisation et de consol
 2. **Traitement des commandes \`@agent\`** : Si une note contient une ligne commençant par \`@agent\`, arrête-toi dessus en priorité pour exécuter l'instruction demandée ou me répondre en chat avant d'archiver la note.
 3. **Consolidation dans les projets** : Injecte les informations pertinentes, comptes-rendus de réunion et décisions dans les notes de suivi sous \`${projects}/\`.
 4. **Rapprochement des todos** : Liste les tâches ouvertes (\`- [ ]\`) et valide (\`- [x]\`) celles indiquées comme réalisées (\`#done\`).
-5. **Archivage propre** : Pour chaque note dont le contenu a été dispatché et dont les todos sont résolus :
+5. **Archivage propre** : Pour chaque note dont le contenu a été dispatché et dont les todos sont résolus (sauf notes épinglées ou marquées \`inProgress\` / sablier dont l'archivage est en pause) :
    - Fusionne son contenu dans l'archive du jour : \`${archives}/YYMMDD_nvoke.md\`.
    - Supprime la note du sas \`${nvoke}/\` pour le laisser vide et prêt pour la suite.
 6. **Restitution** : Présente-moi un résumé clair de ce qui a été classé, archivé et de mes priorités restantes.`;

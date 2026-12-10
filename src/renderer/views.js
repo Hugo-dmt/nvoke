@@ -61,32 +61,95 @@ export function updateActiveTagsPreview(text, force = false) {
 // Pinned Note Tab & Action
 // ----------------------------------------------------
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg>';
+const HOURGLASS_SVG = '<svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M6 2v6h.01L6 8.01 10 12l-4 4 .01.01H6V22h12v-5.99h-.01L18 16l-4-4 4-3.99-.01-.01H18V2H6zm10 14.5V20H8v-3.5l4-4 4 4zm-4-5l-4-4V4h8v3.5l-4 4z"/></svg>';
+
+export function isNoteInProgress(filename) {
+  if (!filename || !state.appConfig || !Array.isArray(state.appConfig.inProgressNoteFilenames)) {
+    return false;
+  }
+  return state.appConfig.inProgressNoteFilenames.includes(filename);
+}
+
+export function updateEditorTitleStateButtons() {
+  const filename = state.activeNote && state.activeNote.filename;
+  const hasFile = Boolean(filename);
+  const isPinned = hasFile && Boolean(state.appConfig && state.appConfig.pinnedNoteFilename === filename);
+  const inProgress = hasFile && isNoteInProgress(filename);
+
+  if (dom.noteTitleProgressBtn) {
+    dom.noteTitleProgressBtn.classList.toggle('is-active', inProgress);
+    dom.noteTitleProgressBtn.classList.toggle('is-disabled', !hasFile);
+    dom.noteTitleProgressBtn.title = inProgress
+      ? "En cours (archivage en pause) — Cliquer pour réactiver l'archivage"
+      : "Mettre l'archivage en pause";
+  }
+
+  if (dom.noteTitlePinBtn) {
+    dom.noteTitlePinBtn.classList.toggle('is-active', isPinned);
+    dom.noteTitlePinBtn.classList.toggle('is-disabled', !hasFile);
+    dom.noteTitlePinBtn.title = isPinned
+      ? 'Note épinglée — Cliquer pour désépingler'
+      : 'Épingler cette note dans la barre supérieure';
+  }
+}
 
 export function updatePinnedTabVisual() {
-  if (!dom.tabPinnedBtn || !dom.tabPinnedLabel) return;
-  const pinnedFilename = state.appConfig && state.appConfig.pinnedNoteFilename;
-  if (!pinnedFilename) {
-    dom.tabPinnedBtn.classList.add('hidden');
-    dom.tabPinnedBtn.classList.remove('is-active-pinned');
-    return;
+  if (dom.tabPinnedBtn && dom.tabPinnedLabel) {
+    const pinnedFilename = state.appConfig && state.appConfig.pinnedNoteFilename;
+    if (!pinnedFilename) {
+      dom.tabPinnedBtn.classList.add('hidden');
+      dom.tabPinnedBtn.classList.remove('is-active-pinned');
+    } else {
+      const pinnedNote = state.allNotes.find(n => n.filename === pinnedFilename);
+      if (!pinnedNote) {
+        state.appConfig.pinnedNoteFilename = null;
+        window.api.updateConfig({ pinnedNoteFilename: null });
+        dom.tabPinnedBtn.classList.add('hidden');
+        dom.tabPinnedBtn.classList.remove('is-active-pinned');
+      } else {
+        const displayTitle = formatDisplayTitle(pinnedNote.title || pinnedNote.filename);
+        dom.tabPinnedLabel.textContent = displayTitle;
+        dom.tabPinnedBtn.title = `Ouvrir la note épinglée : ${displayTitle}`;
+        dom.tabPinnedBtn.classList.remove('hidden');
+
+        const isCurrentlyOpen = state.currentView === 'editor' && state.activeNote.filename === pinnedFilename;
+        dom.tabPinnedBtn.classList.toggle('is-active-pinned', isCurrentlyOpen);
+      }
+    }
   }
 
-  const pinnedNote = state.allNotes.find(n => n.filename === pinnedFilename);
-  if (!pinnedNote) {
-    state.appConfig.pinnedNoteFilename = null;
-    window.api.updateConfig({ pinnedNoteFilename: null });
-    dom.tabPinnedBtn.classList.add('hidden');
-    dom.tabPinnedBtn.classList.remove('is-active-pinned');
-    return;
+  // Prune any in-progress filenames that no longer exist on disk
+  if (state.appConfig && Array.isArray(state.appConfig.inProgressNoteFilenames) && state.allNotes.length >= 0) {
+    const existingSet = new Set(state.allNotes.map(n => n.filename));
+    const pruned = state.appConfig.inProgressNoteFilenames.filter(f => existingSet.has(f));
+    if (pruned.length !== state.appConfig.inProgressNoteFilenames.length) {
+      state.appConfig.inProgressNoteFilenames = pruned;
+      window.api.updateConfig({ inProgressNoteFilenames: pruned });
+    }
   }
 
-  const displayTitle = formatDisplayTitle(pinnedNote.title || pinnedNote.filename);
-  dom.tabPinnedLabel.textContent = displayTitle;
-  dom.tabPinnedBtn.title = `Ouvrir la note épinglée : ${displayTitle}`;
-  dom.tabPinnedBtn.classList.remove('hidden');
+  updateEditorTitleStateButtons();
+}
 
-  const isCurrentlyOpen = state.currentView === 'editor' && state.activeNote.filename === pinnedFilename;
-  dom.tabPinnedBtn.classList.toggle('is-active-pinned', isCurrentlyOpen);
+export async function toggleInProgressNote(note, event) {
+  if (event) event.stopPropagation();
+  if (!note || !note.filename || !state.appConfig) return;
+
+  const list = Array.isArray(state.appConfig.inProgressNoteFilenames)
+    ? [...state.appConfig.inProgressNoteFilenames]
+    : [];
+  const exists = list.includes(note.filename);
+  const nextList = exists
+    ? list.filter(f => f !== note.filename)
+    : [...list, note.filename];
+
+  state.appConfig.inProgressNoteFilenames = nextList;
+  await window.api.updateConfig({ inProgressNoteFilenames: nextList });
+
+  updateEditorTitleStateButtons();
+  if (state.currentView === 'explorer') {
+    renderFilteredNotes();
+  }
 }
 
 export async function togglePinNote(note, event) {
@@ -282,12 +345,24 @@ export function renderFilteredNotes() {
     });
 
     const isPinned = Boolean(state.appConfig && state.appConfig.pinnedNoteFilename === note.filename);
+    const isInProgress = isNoteInProgress(note.filename);
     if (isPinned) {
       card.classList.add('is-pinned');
+    }
+    if (isInProgress) {
+      card.classList.add('is-in-progress');
     }
 
     const actions = document.createElement('div');
     actions.className = 'note-card-actions';
+
+    const progressBtn = document.createElement('button');
+    progressBtn.className = `btn-card-progress ${isInProgress ? 'is-in-progress' : ''}`;
+    progressBtn.title = isInProgress
+      ? "En cours (archivage en pause) — Cliquer pour réactiver l'archivage"
+      : "Mettre l'archivage en pause";
+    progressBtn.innerHTML = `${HOURGLASS_SVG}${isInProgress ? ' En cours' : ''}`;
+    progressBtn.onclick = (e) => toggleInProgressNote(note, e);
 
     const pinBtn = document.createElement('button');
     pinBtn.className = `btn-card-pin ${isPinned ? 'is-pinned' : ''}`;
@@ -305,6 +380,7 @@ export function renderFilteredNotes() {
       }
     };
 
+    actions.appendChild(progressBtn);
     actions.appendChild(pinBtn);
     actions.appendChild(delBtn);
     footer.appendChild(tagsDiv);

@@ -27,6 +27,7 @@ const DEFAULT_CONFIG = {
   autoCheckUpdates: true,
   launchAtStartup: true,
   pinnedNoteFilename: null,
+  inProgressNoteFilenames: [],
   hasCompletedOnboarding: false,
   aiFoldersConfigured: false
 };
@@ -72,6 +73,9 @@ function loadConfig() {
     }
     if (parsed.isObsidianIntegration && parsed.aiFoldersConfigured === undefined) {
       config.aiFoldersConfigured = true;
+    }
+    if (!Array.isArray(config.inProgressNoteFilenames)) {
+      config.inProgressNoteFilenames = [];
     }
     if (config.isObsidianIntegration && config.obsidianVaultDir) {
       config.notesDir = path.join(config.obsidianVaultDir, 'nvoke');

@@ -79,6 +79,8 @@ export const dom = {
 
   // Title & Floating Menus DOM
   noteTitleInput: document.getElementById('noteTitleInput'),
+  noteTitleProgressBtn: document.getElementById('noteTitleProgressBtn'),
+  noteTitlePinBtn: document.getElementById('noteTitlePinBtn'),
   slashMenu: document.getElementById('slashMenu'),
   slashMenuList: document.getElementById('slashMenuList'),
   meetingMenu: document.getElementById('meetingMenu'),
